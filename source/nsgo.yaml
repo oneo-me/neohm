@@ -1,0 +1,34 @@
+name: NeoHM
+id: me.oneo.neohm
+version: "0.2026.3"
+appearance: dark
+
+icon:
+  apple: icons/AppIcon.icon
+  png: icons/AppIcon.png
+
+apple:
+  info:
+    LSMinimumSystemVersion: "13.0"
+    LSUIElement: true
+    NSLocalNetworkUsageDescription: "NeoHM connects to Home Assistant on your local network."
+
+linux:
+  summary: "Control your Home Assistant devices"
+  categories: [Utility]
+
+updates:
+  key: fQmpdSkgqkbctOLivEm/E40L0ZUSTkd+hQHxlwJZQC8=
+  automatic: false
+
+release:
+  github: oneo-me/neohm
+  tag_prefix: v
+
+i18n:
+  dir: locales
+  source: en
+
+build:
+  output: ../dist
+  targets: [macos_universal, windows_x64, windows_arm64, linux_x64, linux_arm64]

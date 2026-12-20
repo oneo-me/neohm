@@ -139,7 +139,7 @@ export const en = {
     architectures: "Apple silicon · Intel · x64 · ARM64",
     privacyTitle: "Local by design",
     privacyBody:
-      "The address, token and language are saved in ~/.neohm/config.json, readable only by your user. NeoHM talks to your Home Assistant instance, and to GitHub only to check for updates, once a day unless you turn that off in Settings.",
+      "The address, token and language are saved in ~/.neohm/config.yaml, readable only by your user. NeoHM talks to your Home Assistant instance, and to GitHub only to check for updates, once a day unless you turn that off in Settings.",
     requirements: [
       "macOS 13+",
       "Windows · Linux",
@@ -172,7 +172,7 @@ export const en = {
       {
         question: "Where does my access token go?",
         answer:
-          "Into ~/.neohm/config.json with the rest of your settings, readable only by your user. NeoHM sends it to the address you enter and nowhere else.",
+          "Into ~/.neohm/config.yaml with the rest of your settings, readable only by your user. NeoHM sends it to the address you enter and nowhere else.",
       },
       {
         question: "Can I use more than one home?",

@@ -1,0 +1,232 @@
+NSLocalNetworkUsageDescription: "NeoHM connects to Home Assistant on your local network."
+appName: "NeoHM"
+languageName: "English"
+noDevices: "No devices"
+noDevicesBody: "Home Assistant has no devices to show here."
+room: "Room"
+power: "Power"
+eco: "Eco Mode"
+mode: "Mode"
+fanSpeed: "Fan speed"
+sleep: "Sleep"
+airflow: "Airflow"
+back: "Back"
+on: "On"
+off: "Off"
+lower: "Lower temperature"
+raise: "Raise temperature"
+target: "Target temperature"
+offline: "Offline"
+unavailable: "Unavailable"
+climateMode: >-
+  {value, select,
+    off {Off}
+    cool {Cool}
+    heat {Heat}
+    heat_cool {Heat/Cool}
+    auto {Auto}
+    dry {Dry}
+    fan_only {Fan}
+    other {}
+  }
+fanMode: >-
+  {value, select,
+    auto {Auto}
+    low {Low}
+    medium {Medium}
+    middle {Medium}
+    mid {Medium}
+    high {High}
+    quiet {Quiet}
+    silent {Silent}
+    turbo {Turbo}
+    strong {Strong}
+    focus {Focus}
+    diffuse {Diffuse}
+    other {}
+  }
+swingMode: >-
+  {value, select,
+    on {Swing}
+    off {Fixed}
+    vertical {Vertical}
+    horizontal {Horizontal}
+    both {Both}
+    other {}
+  }
+otherDevices: "Other"
+pinned: "Pinned"
+pin: "Pin to Top"
+unpin: "Unpin"
+quickSwitch: "Turn {name} on or off"
+deviceDetails: "Show details of {name}"
+decrease: "Decrease {name}"
+increase: "Increase {name}"
+option: "Option"
+levelLabel: >-
+  {value, select,
+    brightness {Brightness}
+    speed {Speed}
+    position {Position}
+    volume {Volume}
+    humidity {Target humidity}
+    other {}
+  }
+chooseColor: "Choose a color"
+color: "Color"
+colorTemperature: "Color temperature"
+colorName: >-
+  {value, select,
+    red {Red}
+    orange {Orange}
+    yellow {Yellow}
+    green {Green}
+    blue {Blue}
+    purple {Purple}
+    other {}
+  }
+entityState: >-
+  {value, select,
+    on {On}
+    off {Off}
+    open {Open}
+    closed {Closed}
+    opening {Opening}
+    closing {Closing}
+    locked {Locked}
+    unlocked {Unlocked}
+    locking {Locking}
+    unlocking {Unlocking}
+    jammed {Jammed}
+    playing {Playing}
+    paused {Paused}
+    idle {Idle}
+    buffering {Buffering}
+    standby {Standby}
+    cleaning {Cleaning}
+    docked {Docked}
+    returning {Returning}
+    error {Error}
+    mowing {Mowing}
+    recording {Recording}
+    streaming {Streaming}
+    disarmed {Disarmed}
+    armed_home {Armed home}
+    armed_away {Armed away}
+    armed_night {Armed night}
+    armed_vacation {Armed vacation}
+    armed_custom_bypass {Armed custom bypass}
+    pending {Pending}
+    arming {Arming}
+    disarming {Disarming}
+    triggered {Triggered}
+    unknown {Unknown}
+    other {}
+  }
+sensorState: >-
+  {value, select,
+    clear {Clear}
+    detected {Detected}
+    dry {Dry}
+    wet {Wet}
+    safe {Safe}
+    unsafe {Unsafe}
+    normal {Normal}
+    hot {Hot}
+    cold {Cold}
+    dark {Dark}
+    light {Light}
+    unplugged {Unplugged}
+    plugged {Plugged in}
+    still {Still}
+    moving {Moving}
+    stopped {Stopped}
+    running {Running}
+    other {}
+  }
+waterMode: >-
+  {value, select,
+    eco {Eco}
+    electric {Electric}
+    gas {Gas}
+    heat_pump {Heat pump}
+    high_demand {High demand}
+    performance {Performance}
+    off {Off}
+    other {}
+  }
+deviceAction: >-
+  {value, select,
+    turn_on {Turn On}
+    turn_off {Turn Off}
+    open {Open}
+    close {Close}
+    stop {Stop}
+    lock {Lock}
+    unlock {Unlock}
+    open_door {Open Door}
+    play {Play}
+    pause {Pause}
+    next {Next Track}
+    previous {Previous Track}
+    start {Start}
+    return {Return to Dock}
+    locate {Locate}
+    dock {Return to Dock}
+    disarm {Disarm}
+    arm_home {Arm Home}
+    arm_away {Arm Away}
+    arm_night {Arm Night}
+    arm_vacation {Arm Vacation}
+    arm_custom_bypass {Arm Custom Bypass}
+    press {Press}
+    other {}
+  }
+settings: "Settings…"
+settingsTitle: "Settings"
+closeSettings: "Close Settings"
+quit: "Quit NeoHM"
+openPanel: "Open panel"
+connection: "Home Assistant"
+address: "Address"
+token: "Access token"
+tokenHint: "Create a long-lived token in your Home Assistant profile."
+general: "General"
+language: "Language"
+languageSystem: "System"
+openAtLogin: "Open at login"
+openAtLoginHint: "Starts NeoHM when you log in."
+openAtLoginError: "NeoHM couldn't change whether it opens at login."
+connect: "Connect"
+connecting: "Connecting…"
+connectedTo: "{count, plural, =0 {Connected, but no devices were found} one {Connected, # device} other {Connected, # devices}}"
+setupTitle: "Connect Home Assistant"
+setupBody: "Enter your Home Assistant address and an access token to see your devices."
+unauthorized: "Home Assistant rejected the access token."
+requestError: "Home Assistant could not be reached."
+saveError: "Preferences could not be saved."
+loadError: "Preferences could not be read."
+trayError: "The menu bar icon could not be created."
+trayIconError: "The tray icon could not be created."
+checkForUpdates: "Check for Updates"
+updateChecking: "Checking for updates…"
+updateCurrent: "NeoHM is up to date"
+updateVersion: "Version {version}"
+updateYours: "You have version {version}"
+updateDisabled: "This copy can't update itself"
+updateDisabledBody: "Move NeoHM to the Applications folder to get updates."
+updateDisabledBodyWindows: "Install NeoHM with its installer to get updates."
+updateDisabledBodyLinux: "Install NeoHM with install.sh to get updates."
+updateCheckError: "Couldn't check for updates"
+updateInstallError: "Couldn't install the update"
+updateRetry: "Try Again"
+updateAvailable: "NeoHM {version} is available"
+updateInstall: "Install and Relaunch"
+updateInstalling: "Downloading NeoHM {version}…"
+updateRelaunch: "NeoHM relaunches once it's installed."
+updates: "Updates"
+autoCheckUpdates: "Check automatically"
+autoCheckUpdatesHint: "With the switch on, NeoHM checks once a day and lets you know when a new version is out."
+updateNotificationBody: "Open Settings to install it."
+settingsUpdate: "Settings, an update is available"
+updateDownload: "Download Update"

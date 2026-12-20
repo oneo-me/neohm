@@ -139,7 +139,7 @@ export const ko = {
     architectures: "Apple silicon · Intel · x64 · ARM64",
     privacyTitle: "설계부터 로컬",
     privacyBody:
-      "주소, 토큰, 언어는 ~/.neohm/config.json에 저장되며 사용자만 읽을 수 있습니다. NeoHM은 입력한 Home Assistant와 통신하며, 업데이트를 확인할 때만 GitHub에 접속합니다. 확인은 하루에 한 번이며 설정에서 끌 수 있습니다.",
+      "주소, 토큰, 언어는 ~/.neohm/config.yaml에 저장되며 사용자만 읽을 수 있습니다. NeoHM은 입력한 Home Assistant와 통신하며, 업데이트를 확인할 때만 GitHub에 접속합니다. 확인은 하루에 한 번이며 설정에서 끌 수 있습니다.",
     requirements: [
       "macOS 13+",
       "Windows · Linux",
@@ -172,7 +172,7 @@ export const ko = {
       {
         question: "액세스 토큰은 어디에 저장되나요?",
         answer:
-          "다른 설정과 함께 ~/.neohm/config.json에 저장되며 사용자만 읽을 수 있습니다. 토큰은 입력한 주소로만 전송됩니다.",
+          "다른 설정과 함께 ~/.neohm/config.yaml에 저장되며 사용자만 읽을 수 있습니다. 토큰은 입력한 주소로만 전송됩니다.",
       },
       {
         question: "여러 집을 연결할 수 있나요?",

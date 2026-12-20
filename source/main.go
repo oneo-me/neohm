@@ -5,48 +5,28 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/egoist/mygo"
-	"github.com/oneo-me/neohm/source/locales"
+	"github.com/nsgo-dev/nsgo"
+	"github.com/nsgo-dev/nsgo/core"
 )
 
 func main() {
-	mygo.App.SetName(locales.Title())
-	if !mygo.App.RequestSingleInstanceLock() {
-		return
-	}
+	nsgo.Run(runApp, nsgo.HideDock(), nsgo.Appearance(core.AppearanceDark))
+}
+
+func runApp(app *core.Scope) {
 	home, err := os.UserHomeDir()
 	if err != nil {
 		log.Fatal(err)
 	}
 	dir := filepath.Join(home, ".neohm")
-	mygo.App.SetPath(mygo.PathUserData, dir)
-	a := newApplication(filepath.Join(dir, "config.json"))
+	a := newApplication(filepath.Join(dir, "config.yaml"))
 	a.config, err = loadConfig(a.path)
 	if err != nil {
 		a.report("loadError", err)
 	}
 	a.address, a.token = a.config.Address, a.config.Token
-	mygo.App.SetActivationPolicy(mygo.ActivationPolicyAccessory)
-	mygo.App.OnWindowAllClosed(func() {})
-	mygo.App.OnBeforeQuit(func(*mygo.QuitEvent) { a.quitting = true })
-	mygo.App.OnWillQuit(func(*mygo.QuitEvent) { a.destroyTray() })
-	mygo.App.OnSecondInstance(func([]string, string) {
-		if a.ready {
-			a.reopen()
-		}
-	})
-	mygo.App.OnNotificationClick(func(id string) {
-		if id == updateNotification && a.ready {
-			a.openSettings()
-		}
-	})
-	mygo.App.OnLocaleChanged(func(string) {
-		if a.ready {
-			a.relabel()
-		}
-	})
-	mygo.App.WhenReady(a.start)
-	if err := mygo.App.Run(); err != nil {
-		log.Fatal(err)
+	if a.config.Language != "" {
+		app.SetLocale(a.config.Language)
 	}
+	a.start(app)
 }

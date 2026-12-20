@@ -5,28 +5,23 @@ import (
 	"errors"
 	"log"
 	"maps"
-	"runtime"
-	"slices"
 	"strconv"
 	"sync"
 	"sync/atomic"
 	"time"
 
-	"github.com/egoist/mygo"
-	"github.com/egoist/mygo/i18n"
-	"github.com/egoist/mygo/ui"
-	"github.com/egoist/mygo/ui/markdown"
+	"github.com/nsgo-dev/nsgo/core"
+	"github.com/nsgo-dev/nsgo/desktop"
 	"github.com/oneo-me/neohm/source/internal/ha"
 	"github.com/oneo-me/neohm/source/locales"
-	"github.com/oneo-me/onevra/source/shells/plain"
 )
 
 // How often Home Assistant is read while the panel shows. Nothing is read
 // while it is closed.
 const (
 	pollOpen = 3 * time.Second
-	// debounce is how long the temperature waits for more slider input
-	// before Home Assistant hears it.
+	// debounce is how long a slider or picker waits for more input before
+	// Home Assistant hears it.
 	debounce = 450 * time.Millisecond
 	// settle is how long after a service call the panel trusts what it
 	// shows over what Home Assistant reports.
@@ -37,129 +32,209 @@ const (
 	registryRetry = time.Minute
 )
 
-// application keeps the state of the menu bar app. Everything but the fields
-// under mu and the atomics is owned by the main thread.
+// application keeps the state of the menu bar app. Everything except the
+// fields under mu and the atomics is owned by the engine/UI goroutine.
 type application struct {
 	path   string
 	config config
 	// address and token are the values being edited in Settings.
 	address, token string
 
-	ready, quitting bool
-	tray            *mygo.Tray
-	trayMenu        *mygo.Menu
-	// panel is the open menu bar panel; window shows its pages instead when
-	// there is no menu bar icon to anchor it to.
-	panel  *mygo.Window
-	window *plain.Shell
-	// blurred is when the panel last closed as it lost the keyboard.
-	blurred time.Time
-	// The panel opens on Home: detail shows the air conditioner opened last
-	// in its place, device the page of another device, by its entity, and
-	// settingsOpen shows Settings over any of them.
+	appCx    *core.Scope
+	ready    bool
+	quitting bool
+	stopPoll chan struct{}
+	stopOnce sync.Once
+
+	tray   *desktop.Tray
+	panel  *desktop.Window
+	window *desktop.Window
+
+	// Navigation state: Home by default; detail shows the climate page,
+	// device shows another device's page by entity ID, settingsOpen covers any.
 	detail, settingsOpen bool
 	device               string
 
-	// sections are the areas Home Assistant arranges, as last read, which
-	// listed reports, and home is what the home page shows of them.
-	// registry is what Home Assistant's registries said, nil until they
-	// could be read.
-	sections []ha.Section
-	home     []ha.Section
-	listed   bool
-	registry *ha.Registry
-	// reorder is the drag moving an area or a tile of Home, nil while
-	// none does.
-	reorder *reorder
-	// homeScroll is how far Home is scrolled, kept while another page
-	// shows over it until the panel closes.
-	homeScroll ui.ScrollState
-	// holds keep what tiles show after an action until Home Assistant
-	// reports it.
+	// Home sections & registries.
+	sections    []ha.Section
+	home        []ha.Section
+	listed      bool
+	registry    *ha.Registry
+	reorder     *reorder
+	homeScrollY core.Points
+
+	// Optimistic holds per entity ID.
 	holds map[string]*hold
-	// climate is the device opened last, config.Entity, once hasClimate says
-	// it is known.
-	climate    ha.Climate
-	hasClimate bool
-	unit       string
-	online     bool
-	errorKey   string
-	errorText  string
-	connecting bool
-	// connected reports that the last Connect reached Home Assistant, which
-	// Settings says until it opens again.
-	connected bool
-	tempGen   int
-	// pending counts service calls on their way, and tempPending a
-	// temperature waiting for the slider to rest; holdUntil lets the unit
-	// report a change. Reads do not replace the state shown meanwhile.
+
+	// Climate state for the air conditioner opened last.
+	climate     ha.Climate
+	hasClimate  bool
+	unit        string
+	online      bool
+	errorKey    string
+	errorText   string
+	connecting  bool
+	connected   bool
+	tempGen     int
 	pending     int
 	tempPending bool
 	holdUntil   time.Time
 
-	mu     sync.Mutex
-	client *ha.Client // nil until configured
-	entity string
-	// listing has the poller read every device instead of entity alone.
+	mu      sync.Mutex
+	client  *ha.Client
+	entity  string
 	listing bool
-	// The registries were read for regFor, and are read again after
-	// regNext.
 	regFor  *ha.Client
 	regNext time.Time
 
-	// edits counts local changes, so that a read started before one does
-	// not undo it on screen.
 	edits     atomic.Int64
 	panelOpen atomic.Bool
 	kick      chan struct{}
-	// upd is what Settings' updates found, with updates.
+
+	// Updater state & hooks.
 	upd     updateState
 	updates updates
-	// atLogin is whether the system opens the app at login, as Settings
-	// last read it, and loginFailed that Settings could not change it.
-	atLogin, loginFailed bool
-	// post runs a function on the main thread, setLocale shows a language,
-	// quit quits the app, and openAtLogin and setOpenAtLogin read and change
-	// whether the system opens it at login; tests replace them.
+
+	// Launch at login state read asynchronously when Settings opens.
+	atLogin     bool
+	loginFailed bool
+
+	// Reactive signals initialized when mounted in a core.Scope.
+	navRevSig   *core.Signal[uint64]
+	homeRevSig  *core.Signal[uint64]
+	stateRevSig *core.Signal[uint64]
+	updRevSig   *core.Signal[uint64]
+	dragSig     *core.Signal[homeDrag]
+	addressSig  *core.Signal[string]
+	tokenSig    *core.Signal[string]
+
+	// Runtime hooks replaced in tests.
 	post           func(func())
 	setLocale      func(string)
 	quit           func()
-	openAtLogin    func() bool
-	setOpenAtLogin func(bool) error
+	openAtLogin    func(func(bool))
+	setOpenAtLogin func(bool)
+	openURL        func(string)
 }
 
 func newApplication(path string) *application {
-	return &application{path: path, kick: make(chan struct{}, 1), unit: "°C", post: mygo.RunOnMain, setLocale: mygo.App.SetLocale, quit: mygo.App.Quit,
-		openAtLogin: mygo.App.OpenAtLogin, setOpenAtLogin: mygo.App.SetOpenAtLogin,
-		updates: mygoUpdates, upd: updateState{notes: &markdown.Options{Theme: &markdown.Theme{FontSize: 12}}}}
+	a := &application{
+		path:     path,
+		kick:     make(chan struct{}, 1),
+		stopPoll: make(chan struct{}),
+		unit:     "°C",
+	}
+	a.updates = a.nsgoUpdates()
+	return a
+}
+
+// initScope binds reactive signals and default platform hooks to cx once.
+func (a *application) initScope(cx *core.Scope) {
+	if a.navRevSig != nil {
+		return
+	}
+	a.appCx = cx
+	a.navRevSig = core.NewSignal[uint64](cx, 0)
+	a.homeRevSig = core.NewSignal[uint64](cx, 0)
+	a.stateRevSig = core.NewSignal[uint64](cx, 0)
+	a.updRevSig = core.NewSignal[uint64](cx, 0)
+	a.dragSig = core.NewSignal(cx, homeDrag{})
+	a.addressSig = core.NewSignal(cx, a.address)
+	a.tokenSig = core.NewSignal(cx, a.token)
+
+	if a.post == nil {
+		a.post = cx.Post
+	}
+	if a.setLocale == nil {
+		a.setLocale = cx.SetLocale
+	}
+	if a.quit == nil {
+		a.quit = func() {
+			a.quitting = true
+			cx.Quit()
+		}
+	}
+	if a.openAtLogin == nil {
+		a.openAtLogin = func(done func(bool)) {
+			desktop.LaunchAtLogin(cx, done)
+		}
+	}
+	if a.setOpenAtLogin == nil {
+		a.setOpenAtLogin = func(on bool) {
+			desktop.SetLaunchAtLogin(cx, on)
+		}
+	}
+	if a.openURL == nil {
+		a.openURL = func(url string) {
+			cx.OpenURL(url, nil)
+		}
+	}
+}
+
+func bumpSig(s *core.Signal[uint64]) {
+	if s != nil {
+		s.Set(s.GetUntracked() + 1)
+	}
+}
+
+func (a *application) bumpNav()   { bumpSig(a.navRevSig) }
+func (a *application) bumpHome()  { bumpSig(a.homeRevSig) }
+func (a *application) bumpState() { bumpSig(a.stateRevSig) }
+func (a *application) bumpUpd()   { bumpSig(a.updRevSig) }
+
+func (a *application) redraw() {
+	run := func() {
+		a.bumpNav()
+		a.bumpHome()
+		a.bumpState()
+		a.bumpUpd()
+	}
+	if a.appCx != nil {
+		a.appCx.Batch(run)
+		return
+	}
+	run()
+}
+
+func (a *application) trackNav() {
+	if a.navRevSig != nil {
+		_ = a.navRevSig.Get()
+	}
+}
+
+func (a *application) trackHome() {
+	if a.homeRevSig != nil {
+		_ = a.homeRevSig.Get()
+	}
+}
+
+func (a *application) trackState() {
+	if a.stateRevSig != nil {
+		_ = a.stateRevSig.Get()
+	}
+}
+
+func (a *application) trackUpd() {
+	if a.updRevSig != nil {
+		_ = a.updRevSig.Get()
+	}
 }
 
 func (a *application) report(key string, err error) {
 	a.errorKey, a.errorText = key, err.Error()
 	log.Printf("%s: %v", key, err)
+	a.bumpState()
 }
 
-func (a *application) clearError() { a.errorKey, a.errorText = "", "" }
+func (a *application) clearError() {
+	a.errorKey, a.errorText = "", ""
+	a.bumpState()
+}
 
-func (a *application) start() {
-	if err := a.createTray(); err != nil {
-		key := "trayError"
-		if runtime.GOOS != "darwin" {
-			key = "trayIconError"
-		}
-		a.report(key, err)
-	}
-	a.installMenus()
-	a.ready = true
-	a.connect(false)
-	go a.poll()
-	go a.watchUpdates()
-	switch {
-	case !a.configured():
-		a.openSettings()
-	case a.tray == nil:
-		a.showPanel()
-	}
+func (a *application) stopBackground() {
+	a.stopOnce.Do(func() {
+		close(a.stopPoll)
+	})
 }
 
 func (a *application) configured() bool {
@@ -180,15 +255,18 @@ func (a *application) connect(list bool) {
 	// What the old connection read may not exist on this one.
 	a.sections, a.home, a.listed, a.registry, a.holds, a.hasClimate, a.detail, a.device = nil, nil, false, nil, nil, false, false, ""
 	a.follow()
+	a.bumpHome()
+	a.bumpNav()
+	a.bumpState()
 	if !list || client == nil {
 		return
 	}
 	a.connecting, a.connected = true, false
+	a.bumpState()
 	edits := a.edits.Load()
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
-		// The registries too, for Settings to count the tiles Home shows.
 		states, reg, err := a.readHome(ctx, client, true)
 		a.post(func() {
 			if !a.current(client) {
@@ -200,8 +278,8 @@ func (a *application) connect(list bool) {
 	}()
 }
 
-// follow points the poller at what the panel shows: every device while the
-// list is open, else the air conditioner opened last.
+// follow points the poller at what the panel shows: every device while Home
+// or a device's page is open, else the air conditioner opened last.
 func (a *application) follow() {
 	a.mu.Lock()
 	a.entity = a.config.Entity
@@ -210,45 +288,40 @@ func (a *application) follow() {
 	a.wake()
 }
 
-// current reports whether client is the connection in use; only its reads
-// are shown.
 func (a *application) current(client *ha.Client) bool {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	return a.client == client
 }
 
-// openClimate shows the controls of air conditioner d in place of the home
-// page.
+// openClimate shows the controls of air conditioner d in place of Home.
 func (a *application) openClimate(d ha.Climate) {
 	if d.EntityID != a.config.Entity {
-		// A temperature still waiting for the slider goes to its own device.
 		a.sendTarget()
 		a.config.Entity = d.EntityID
 		a.save()
 	}
-	// The device opened last may show changes the list's read lacks.
 	if !a.hasClimate || a.climate.EntityID != d.EntityID {
 		a.climate, a.hasClimate = d, true
 	}
 	a.detail, a.device = true, ""
 	a.follow()
-	a.redraw()
+	a.bumpNav()
+	a.bumpState()
 }
 
-// openDevice shows the page of the device of entity id in place of the home
-// page.
+// openDevice shows the page of the device of entity id in place of Home.
 func (a *application) openDevice(id string) {
 	a.detail, a.device = false, id
 	a.follow()
-	a.redraw()
+	a.bumpNav()
 }
 
-// closeDevice returns the panel to the home page.
+// closeDevice returns the panel to Home.
 func (a *application) closeDevice() {
 	a.detail, a.device = false, ""
 	a.follow()
-	a.redraw()
+	a.bumpNav()
 }
 
 func (a *application) save() {
@@ -264,16 +337,21 @@ func (a *application) save() {
 func (a *application) setLanguage(tag string) {
 	a.config.Language = tag
 	a.save()
-	a.setLocale(tag)
+	if a.setLocale != nil {
+		a.setLocale(tag)
+	}
+	a.bumpState()
 }
 
 // saveConnection applies the address and token edited in Settings.
 func (a *application) saveConnection() {
 	a.config.Address, a.config.Token = ha.NormalizeURL(a.address), a.token
 	a.address = a.config.Address
+	if a.addressSig != nil {
+		a.addressSig.Set(a.address)
+	}
 	a.save()
 	a.connect(true)
-	a.redraw()
 }
 
 func (a *application) wake() {
@@ -284,7 +362,7 @@ func (a *application) wake() {
 }
 
 // poll reads Home Assistant on a background goroutine and hands each result
-// to the main thread.
+// to the engine goroutine via post.
 func (a *application) poll() {
 	var unitFor *ha.Client
 	for {
@@ -320,20 +398,25 @@ func (a *application) poll() {
 			}
 		}
 		if !open {
-			<-a.kick
+			select {
+			case <-a.stopPoll:
+				return
+			case <-a.kick:
+			}
 			continue
 		}
+		timer := time.NewTimer(pollOpen)
 		select {
+		case <-a.stopPoll:
+			timer.Stop()
+			return
 		case <-a.kick:
-		case <-time.After(pollOpen):
+			timer.Stop()
+		case <-timer.C:
 		}
 	}
 }
 
-// readHome reads every entity, and the registries when always says so or
-// this connection has not read them lately; reg is nil when it did not. The
-// registries only arrange the home page, so failing to read them is no
-// failure.
 func (a *application) readHome(ctx context.Context, client *ha.Client, always bool) (states []ha.State, reg *ha.Registry, err error) {
 	if states, err = client.States(ctx); err != nil {
 		return nil, nil, err
@@ -360,10 +443,6 @@ func (a *application) readHome(ctx context.Context, client *ha.Client, always bo
 	return states, &r, nil
 }
 
-// applyList shows a read of every entity, arranged with the registries last
-// read. The air conditioner opened last takes its state as applyState takes
-// a read of it; once it is gone, the panel forgets it.
-// The page of a device gone from Home closes.
 func (a *application) applyList(client *ha.Client, edits int64, states []ha.State, reg *ha.Registry, unit string, err error) {
 	if !a.current(client) || !a.reached(unit, err) {
 		return
@@ -371,20 +450,43 @@ func (a *application) applyList(client *ha.Client, edits int64, states []ha.Stat
 	if reg != nil {
 		a.registry = reg
 	}
+	wasListed := a.listed
+	prevDevice := a.device
+	prevDetail := a.detail
 	a.sections, a.listed = ha.Arrange(states, a.registry), true
 	a.arrange()
 	if _, _, ok := a.tileOf(a.device); !ok {
 		a.device = ""
 	}
 	a.release(edits)
-	if i := slices.IndexFunc(states, func(s ha.State) bool { return s.EntityID == a.config.Entity }); i >= 0 {
+	if i := indexState(states, a.config.Entity); i >= 0 {
 		a.update(edits, ha.ParseClimate(states[i]))
 	} else if a.config.Entity != "" {
 		a.config.Entity, a.hasClimate, a.detail = "", false, false
 		a.save()
 		a.follow()
 	}
-	a.redraw()
+	run := func() {
+		a.bumpHome()
+		a.bumpState()
+		if !wasListed || prevDevice != a.device || prevDetail != a.detail {
+			a.bumpNav()
+		}
+	}
+	if a.appCx != nil {
+		a.appCx.Batch(run)
+	} else {
+		run()
+	}
+}
+
+func indexState(states []ha.State, id string) int {
+	for i, s := range states {
+		if s.EntityID == id {
+			return i
+		}
+	}
+	return -1
 }
 
 func (a *application) applyState(client *ha.Client, edits int64, c ha.Climate, unit string, err error) {
@@ -395,11 +497,9 @@ func (a *application) applyState(client *ha.Client, edits int64, c ha.Climate, u
 		return
 	}
 	a.update(edits, c)
-	a.redraw()
+	a.bumpState()
 }
 
-// reached records whether Home Assistant answered a read, with the unit it
-// reported, and reports the failure when it did not.
 func (a *application) reached(unit string, err error) bool {
 	if err != nil {
 		a.online = false
@@ -407,7 +507,7 @@ func (a *application) reached(unit string, err error) bool {
 		if errors.Is(err, ha.ErrUnauthorized) {
 			a.errorKey = "unauthorized"
 		}
-		a.redraw()
+		a.bumpState()
 		return false
 	}
 	a.online = true
@@ -420,18 +520,12 @@ func (a *application) reached(unit string, err error) bool {
 	return true
 }
 
-// update takes a read of the device opened last, unless a local change made
-// after the read started has yet to reach Home Assistant: that wins until
-// Home Assistant reports it.
 func (a *application) update(edits int64, c ha.Climate) {
 	if !a.hasClimate || a.edits.Load() == edits && a.pending == 0 && !a.tempPending && !time.Now().Before(a.holdUntil) {
 		a.climate, a.hasClimate = c, true
 	}
 }
 
-// shown is what the home page shows of air conditioner d: the one opened
-// last as the panel controls it, with changes Home Assistant may not report
-// yet, else the read.
 func (a *application) shown(d ha.Climate) ha.Climate {
 	if a.hasClimate && a.climate.EntityID == d.EntityID {
 		return a.climate
@@ -439,14 +533,12 @@ func (a *application) shown(d ha.Climate) ha.Climate {
 	return d
 }
 
-// call sends a climate service call. The caller has already changed the
-// state the panel shows.
 func (a *application) call(service string, data map[string]any) {
 	a.edits.Add(1)
 	a.mu.Lock()
 	client, entity := a.client, a.entity
 	a.mu.Unlock()
-	a.redraw()
+	a.bumpState()
 	if client == nil || entity == "" {
 		return
 	}
@@ -463,15 +555,13 @@ func (a *application) call(service string, data map[string]any) {
 				if errors.Is(err, ha.ErrUnauthorized) {
 					a.errorKey = "unauthorized"
 				}
-				// Show what the unit really does.
 				a.holdUntil = time.Time{}
 				a.wake()
 			} else {
-				// Read again once the unit had a moment to report the change.
 				a.holdUntil = time.Now().Add(settle)
 				time.AfterFunc(settle, a.wake)
 			}
-			a.redraw()
+			a.bumpState()
 		})
 	}()
 }
@@ -479,26 +569,17 @@ func (a *application) call(service string, data map[string]any) {
 // hold is what a device shows after an action, until a read that started
 // once the action's calls returned and settled.
 type hold struct {
-	// state is the state shown, unless "", attrs attributes shown over
-	// those read, as a light's color, and level the level its page shows,
-	// as a light's brightness, when hasLevel says so.
 	state    string
 	attrs    map[string]any
 	level    float64
 	hasLevel bool
-	// pending counts calls on their way, and a level waiting for its
-	// slider to rest, which waiting reports and gen numbers; edits is the
-	// count of local changes once the last call returned, and until when
-	// it settles.
-	pending int
-	waiting bool
-	gen     int
-	edits   int64
-	until   time.Time
+	pending  int
+	waiting  bool
+	gen      int
+	edits    int64
+	until    time.Time
 }
 
-// tileOf finds the tile of entity id on the home page, and the area it
-// belongs to, pinned or not.
 func (a *application) tileOf(id string) (ha.Tile, string, bool) {
 	if id == "" {
 		return ha.Tile{}, "", false
@@ -513,7 +594,6 @@ func (a *application) tileOf(id string) (ha.Tile, string, bool) {
 	return ha.Tile{}, "", false
 }
 
-// tileCount is how many tiles the home page shows.
 func (a *application) tileCount() int {
 	n := 0
 	for _, s := range a.home {
@@ -522,8 +602,6 @@ func (a *application) tileCount() int {
 	return n
 }
 
-// held is entity s as its tile shows it: in the state, and with the
-// attributes, its last action leads to, until Home Assistant reports them.
 func (a *application) held(s ha.State) ha.State {
 	h := a.holds[s.EntityID]
 	if h == nil {
@@ -543,8 +621,6 @@ func (a *application) held(s ha.State) ha.State {
 	return s
 }
 
-// show holds what act leads to: its state, unless it keeps the state read,
-// and the attributes it shows.
 func (h *hold) show(act ha.Action) {
 	if act.Next != "" {
 		h.state = act.Next
@@ -557,7 +633,6 @@ func (h *hold) show(act ha.Action) {
 	}
 }
 
-// holdOf is the hold of entity id, made as needed.
 func (a *application) holdOf(id string) *hold {
 	h := a.holds[id]
 	if h == nil {
@@ -570,8 +645,6 @@ func (a *application) holdOf(id string) *hold {
 	return h
 }
 
-// level is level l of entity s as its page shows it: as last set, until
-// Home Assistant reports it.
 func (a *application) level(s ha.State, l ha.Level) float64 {
 	if h := a.holds[s.EntityID]; h != nil && h.hasLevel {
 		return h.level
@@ -579,16 +652,12 @@ func (a *application) level(s ha.State, l ha.Level) float64 {
 	return l.Value
 }
 
-// setLevel shows level v of entity s at once and sends it once the slider
-// rests.
 func (a *application) setLevel(s ha.State, l ha.Level, v float64) {
 	h := a.holdOf(s.EntityID)
 	h.level, h.hasLevel = v, true
 	a.adjust(s, l.Set(v))
 }
 
-// adjust shows what act leads to at once and asks for it once the control
-// setting it rests: of several in a row, only the last.
 func (a *application) adjust(s ha.State, act ha.Action) {
 	h := a.holdOf(s.EntityID)
 	if !h.waiting {
@@ -599,7 +668,7 @@ func (a *application) adjust(s ha.State, act ha.Action) {
 	h.gen++
 	gen := h.gen
 	a.edits.Add(1)
-	a.redraw()
+	a.bumpState()
 	time.AfterFunc(debounce, func() {
 		a.post(func() {
 			if a.holds[s.EntityID] != h || h.gen != gen {
@@ -612,8 +681,6 @@ func (a *application) adjust(s ha.State, act ha.Action) {
 	})
 }
 
-// toggle does what the quick switch of entity s does. The air conditioner
-// opened last switches as its controls switch it.
 func (a *application) toggle(s ha.State) {
 	if s.Domain() == "climate" && a.hasClimate && a.climate.EntityID == s.EntityID {
 		a.togglePower()
@@ -624,8 +691,6 @@ func (a *application) toggle(s ha.State) {
 	}
 }
 
-// perform asks Home Assistant for action act of entity s, showing at once the
-// state it leads to.
 func (a *application) perform(s ha.State, act ha.Action) {
 	a.mu.Lock()
 	client := a.client
@@ -633,9 +698,6 @@ func (a *application) perform(s ha.State, act ha.Action) {
 	if client == nil {
 		return
 	}
-	// An action that leads to a state or shows attributes holds them until
-	// Home Assistant reports them; a hold already made, as of a level,
-	// waits for the action too.
 	h := a.holds[s.EntityID]
 	if act.Next != "" || len(act.Shows) > 0 {
 		h = a.holdOf(s.EntityID)
@@ -645,7 +707,7 @@ func (a *application) perform(s ha.State, act ha.Action) {
 		h.pending++
 	}
 	a.edits.Add(1)
-	a.redraw()
+	a.bumpState()
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
@@ -658,7 +720,6 @@ func (a *application) perform(s ha.State, act ha.Action) {
 				h.pending--
 				h.edits, h.until = a.edits.Add(1), time.Now().Add(settle)
 				if err != nil {
-					// Show what the device really does.
 					delete(a.holds, s.EntityID)
 				}
 			}
@@ -671,13 +732,11 @@ func (a *application) perform(s ha.State, act ha.Action) {
 			} else {
 				time.AfterFunc(settle, a.wake)
 			}
-			a.redraw()
+			a.bumpState()
 		})
 	}()
 }
 
-// release lets go of the holds a read is fresh for: one that started once
-// their calls returned and settled.
 func (a *application) release(edits int64) {
 	now := time.Now()
 	for id, h := range a.holds {
@@ -716,8 +775,6 @@ func (a *application) setSwing(mode string) {
 	a.call("set_swing_mode", map[string]any{"swing_mode": mode})
 }
 
-// togglePreset switches preset p, as "eco" or "sleep", on or back to the
-// neutral preset.
 func (a *application) togglePreset(p string) {
 	next := p
 	if a.climate.Preset == p {
@@ -730,7 +787,6 @@ func (a *application) togglePreset(p string) {
 	a.call("set_preset_mode", map[string]any{"preset_mode": next})
 }
 
-// setTarget shows t at once and sends it once the slider rests.
 func (a *application) setTarget(t float64) {
 	a.climate.Target = a.climate.Clamp(t)
 	a.climate.HasTarget = true
@@ -738,7 +794,7 @@ func (a *application) setTarget(t float64) {
 	a.tempGen++
 	a.tempPending = true
 	gen := a.tempGen
-	a.redraw()
+	a.bumpState()
 	time.AfterFunc(debounce, func() {
 		a.post(func() {
 			if gen == a.tempGen {
@@ -748,7 +804,6 @@ func (a *application) setTarget(t float64) {
 	})
 }
 
-// sendTarget sends the temperature waiting for the slider to rest, if any.
 func (a *application) sendTarget() {
 	if !a.tempPending {
 		return
@@ -757,51 +812,47 @@ func (a *application) sendTarget() {
 	a.call("set_temperature", map[string]any{"temperature": a.climate.Target})
 }
 
-// redraw refreshes the panel after a change. The menu bar icon never
-// changes.
-func (a *application) redraw() {
-	if a.panel != nil {
-		a.panel.Invalidate()
-	}
-	if a.window != nil {
-		a.window.Window().Invalidate()
-	}
-}
-
 func formatTemp(t float64) string { return strconv.FormatFloat(t, 'f', -1, 64) }
 
-// message is the message of key in the app's language, or key itself when
-// the catalogs have none.
-func message(key string) string {
-	if _, _, ok := locales.Catalog.Message(i18n.Locale(), key); ok {
-		return locales.Catalog.Format(i18n.Locale(), key, nil)
-	}
-	return key
-}
-
-// optionText names a Home Assistant option, as "fan_only", in the app's
-// language; options it has no message for show as they are.
-func optionText(kind, value string) string {
+func optionText(msgs locales.Messages, kind, value string) string {
 	if value == "" {
 		return "—"
 	}
-	if m := message(kind + "_" + value); m != kind+"_"+value {
-		return m
+	var s string
+	switch kind {
+	case "mode":
+		s = msgs.ClimateMode(value)
+	case "fan":
+		s = msgs.FanMode(value)
+	case "swing":
+		s = msgs.SwingMode(value)
+	case "state":
+		s = msgs.EntityState(value)
+	case "water":
+		s = msgs.WaterMode(value)
+	}
+	if s != "" {
+		return s
 	}
 	return value
 }
 
-func (a *application) errorDisplay() string {
+func (a *application) errorDisplay(msgs locales.Messages) string {
 	switch a.errorKey {
 	case "":
 		return ""
 	case "unauthorized":
-		return locales.Unauthorized()
+		return msgs.Unauthorized()
+	case "requestError":
+		return msgs.RequestError() + " " + a.errorText
+	case "saveError":
+		return msgs.SaveError() + " " + a.errorText
+	case "loadError":
+		return msgs.LoadError() + " " + a.errorText
+	case "trayError":
+		return msgs.TrayError() + " " + a.errorText
+	case "trayIconError":
+		return msgs.TrayIconError() + " " + a.errorText
 	}
-	return locales.Catalog.Format(i18n.Locale(), a.errorKey, nil) + " " + a.errorText
-}
-
-func (a *application) scope(c *ui.Context) {
-	c.OnShortcut(ui.Cmd, ui.KeyQ, a.quit)
-	c.OnShortcut(ui.Cmd, ui.KeyComma, a.showSettings)
+	return a.errorKey + " " + a.errorText
 }

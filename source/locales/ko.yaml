@@ -1,0 +1,422 @@
+NSLocalNetworkUsageDescription: "NeoHM은 로컬 네트워크에 있는 Home Assistant에 연결합니다."
+appName: "NeoHM"
+languageName: "한국어"
+noDevices: "기기 없음"
+noDevicesBody: "여기에 표시할 Home Assistant 기기가 없습니다."
+room: "실내"
+power: "전원"
+eco: "절전 모드"
+mode: "모드"
+fanSpeed: "풍량"
+sleep: "취침"
+airflow: "풍향"
+back: "뒤로"
+on: "켬"
+off: "끔"
+lower: "온도 낮추기"
+raise: "온도 높이기"
+target: "희망 온도"
+offline: "오프라인"
+unavailable: "사용할 수 없음"
+climateMode: >-
+  {value, select,
+    off {꺼짐}
+    cool {냉방}
+    heat {난방}
+    heat_cool {냉난방}
+    auto {자동}
+    dry {제습}
+    fan_only {송풍}
+    other {}
+  }
+fanMode: >-
+  {value, select,
+    auto {자동}
+    low {약풍}
+    medium {중풍}
+    middle {중풍}
+    mid {중풍}
+    high {강풍}
+    quiet {저소음}
+    silent {저소음}
+    turbo {터보}
+    strong {강력}
+    focus {집중}
+    diffuse {확산}
+    other {}
+  }
+swingMode: >-
+  {value, select,
+    on {스윙}
+    off {고정}
+    vertical {상하}
+    horizontal {좌우}
+    both {상하좌우}
+    other {}
+  }
+otherDevices: "기타"
+pinned: "고정됨"
+pin: "상단에 고정"
+unpin: "고정 해제"
+quickSwitch: "{name} 켜기/끄기"
+deviceDetails: "{name} 세부 정보"
+decrease: "{name} 낮추기"
+increase: "{name} 높이기"
+option: "옵션"
+levelLabel: >-
+  {value, select,
+    brightness {밝기}
+    speed {풍량}
+    position {위치}
+    volume {볼륨}
+    humidity {목표 습도}
+    other {}
+  }
+chooseColor: "색상 선택"
+color: "색상"
+colorTemperature: "색온도"
+colorName: >-
+  {value, select,
+    red {빨간색}
+    orange {주황색}
+    yellow {노란색}
+    green {초록색}
+    blue {파란색}
+    purple {보라색}
+    other {}
+  }
+entityState: >-
+  {value, select,
+    on {켜짐}
+    off {꺼짐}
+    open {열림}
+    closed {닫힘}
+    opening {여는 중}
+    closing {닫는 중}
+    locked {잠김}
+    unlocked {잠금 해제됨}
+    locking {잠그는 중}
+    unlocking {잠금 해제 중}
+    jammed {걸림}
+    playing {재생 중}
+    paused {일시정지됨}
+    idle {유휴}
+    buffering {버퍼링 중}
+    standby {대기}
+    cleaning {청소 중}
+    docked {충전대 대기}
+    returning {복귀 중}
+    error {오류}
+    mowing {잔디 깎는 중}
+    recording {녹화 중}
+    streaming {스트리밍 중}
+    disarmed {경비 해제}
+    armed_home {재실 경비}
+    armed_away {외출 경비}
+    armed_night {야간 경비}
+    armed_vacation {휴가 경비}
+    armed_custom_bypass {사용자 지정 경비}
+    pending {대기 중}
+    arming {경비 설정 중}
+    disarming {경비 해제 중}
+    triggered {경보 발생}
+    unknown {알 수 없음}
+    other {}
+  }
+sensorState: >-
+  {value, select,
+    clear {감지 안 됨}
+    detected {감지됨}
+    dry {건조}
+    wet {젖음}
+    safe {안전}
+    unsafe {위험}
+    normal {정상}
+    hot {고온}
+    cold {저온}
+    dark {어두움}
+    light {밝음}
+    unplugged {분리됨}
+    plugged {연결됨}
+    still {정지}
+    moving {움직이는 중}
+    stopped {정지됨}
+    running {작동 중}
+    other {}
+  }
+waterMode: >-
+  {value, select,
+    eco {에코}
+    electric {전기}
+    gas {가스}
+    heat_pump {히트 펌프}
+    high_demand {고수요}
+    performance {고성능}
+    off {꺼짐}
+    other {}
+  }
+deviceAction: >-
+  {value, select,
+    turn_on {켜기}
+    turn_off {끄기}
+    open {열기}
+    close {닫기}
+    stop {정지}
+    lock {잠그기}
+    unlock {잠금 해제}
+    open_door {문 열기}
+    play {재생}
+    pause {일시정지}
+    next {다음 곡}
+    previous {이전 곡}
+    start {시작}
+    return {충전대로 복귀}
+    locate {위치 찾기}
+    dock {충전대로 복귀}
+    disarm {경비 해제}
+    arm_home {재실 경비}
+    arm_away {외출 경비}
+    arm_night {야간 경비}
+    arm_vacation {휴가 경비}
+    arm_custom_bypass {사용자 지정 경비}
+    press {누르기}
+    other {}
+  }
+settings: "설정…"
+settingsTitle: "설정"
+closeSettings: "설정 닫기"
+quit: "NeoHM 종료"
+openPanel: "패널 열기"
+connection: "Home Assistant"
+address: "주소"
+token: "액세스 토큰"
+tokenHint: "Home Assistant 프로필에서 장기 토큰을 만드세요."
+general: "일반"
+language: "언어"
+languageSystem: "시스템 설정"
+openAtLogin: "로그인 시 열기"
+openAtLoginHint: "로그인하면 NeoHM을 시작합니다."
+openAtLoginError: "로그인 시 열기 설정을 변경하지 못했습니다."
+connect: "연결"
+connecting: "연결 중…"
+connectedTo: "{count, plural, =0 {연결되었지만 기기를 찾지 못했습니다} other {연결됨, 기기 #개}}"
+setupTitle: "Home Assistant 연결"
+setupBody: "Home Assistant 주소와 액세스 토큰을 입력하면 기기를 볼 수 있습니다."
+unauthorized: "Home Assistant가 액세스 토큰을 거부했습니다."
+requestError: "Home Assistant에 연결할 수 없습니다."
+saveError: "환경설정을 저장할 수 없습니다."
+loadError: "환경설정을 읽을 수 없습니다."
+trayError: "메뉴 막대 아이콘을 만들 수 없습니다."
+trayIconError: "트레이 아이콘을 만들 수 없습니다."
+checkForUpdates: "업데이트 확인"
+updateChecking: "업데이트 확인 중…"
+updateCurrent: "NeoHM이 최신 버전입니다"
+updateVersion: "버전 {version}"
+updateYours: "현재 버전 {version}"
+updateDisabled: "이 사본은 스스로 업데이트할 수 없습니다"
+updateDisabledBody: "NeoHM을 응용 프로그램 폴더로 옮기면 업데이트할 수 있습니다."
+updateDisabledBodyWindows: "설치 프로그램으로 NeoHM을 설치하면 업데이트할 수 있습니다."
+updateDisabledBodyLinux: "install.sh로 NeoHM을 설치하면 업데이트할 수 있습니다."
+updateCheckError: "업데이트를 확인할 수 없습니다"
+updateInstallError: "업데이트를 설치할 수 없습니다"
+updateRetry: "다시 시도"
+updateAvailable: "NeoHM {version} 사용 가능"
+updateInstall: "설치 후 다시 시작"
+updateInstalling: "NeoHM {version} 다운로드 중…"
+updateRelaunch: "설치가 끝나면 NeoHM이 다시 시작됩니다."
+updates: "업데이트"
+autoCheckUpdates: "자동으로 확인"
+autoCheckUpdatesHint: "스위치를 켜면 NeoHM이 하루에 한 번 확인하고 새 버전이 나오면 알려 줍니다."
+updateNotificationBody: "설정을 열어 설치하세요."
+settingsUpdate: "설정, 업데이트 있음"
+updateDownload: "업데이트 다운로드"
+
+github.com/nsgo-dev/nsgo/desktop/locales:
+  edit: "편집"
+  window: "윈도우"
+  about: "정보"
+  aboutApp: "{app}에 관하여"
+  hide: "가리기"
+  hideApp: "{app} 가리기"
+  hideOthers: "기타 가리기"
+  showAll: "모두 보기"
+  quit: "종료"
+  quitApp: "{app} 종료"
+  undo: "실행 취소"
+  redo: "실행 복귀"
+  cut: "오려두기"
+  copy: "복사하기"
+  paste: "붙여넣기"
+  delete: "삭제"
+  selectAll: "모두 선택"
+  minimize: "최소화"
+  zoom: "확대/축소"
+  toggleFullScreen: "전체 화면 전환"
+  enterFullScreen: "전체 화면 시작"
+  exitFullScreen: "전체 화면 종료"
+  close: "닫기"
+  cancel: "취소"
+  ok: "확인"
+  scanCode: "코드 스캔"
+  takePhoto: "사진 찍기"
+  guideDrag: "{permission} 권한을 허용하려면 {app}을(를) 위 목록으로 드래그하세요."
+  guideDragHint: "드래그"
+  permissionAccessibility: "손쉬운 사용"
+  permissionDeviceControl: "기기 제어 및 데이터 접근"
+  permissionScreenRecording: "화면 기록"
+  permissionScreenAudioRecording: "화면 및 시스템 오디오 녹음"
+  permissionInputMonitoring: "입력 모니터링"
+  permissionFullDiskAccess: "전체 디스크 접근 권한"
+  permissionAppManagement: "앱 관리"
+  permissionDeveloperTools: "개발자 도구"
+  permissionBluetooth: "Bluetooth"
+  permissionMediaLibrary: "미디어 및 Apple Music"
+  authSessionDone: "이 페이지를 닫고 앱으로 돌아갈 수 있습니다."
+  pasteAndMatchStyle: "붙여넣고 스타일 일치시키기"
+  startSpeaking: "말하기 시작"
+  stopSpeaking: "말하기 중단"
+  bringAllToFront: "모두 앞으로 가져오기"
+  checkForUpdates: "업데이트 확인…"
+  services: "서비스"
+  help: "도움말"
+  roleLink: "링크"
+  roleTab: "탭"
+  roleSearchBox: "검색 상자"
+  roleStatus: "상태"
+  roleMenu: "메뉴"
+  roleMenuItem: "메뉴 항목"
+  roleDialog: "대화 상자"
+  roleAlert: "경고"
+  roleTable: "표"
+  roleGrid: "그리드"
+  roleRow: "행"
+  roleColumnHeader: "열 머리글"
+  roleCell: "셀"
+  roleTreeGrid: "트리 그리드"
+  roleRowHeader: "행 머리글"
+  roleSpinButton: "스핀 버튼"
+  roleHeadingLevel: "제목 수준 {level}"
+  stateLevel: "수준 {level}"
+  roleListBox: "목록 상자"
+  roleOption: "옵션"
+  roleComboBox: "콤보 상자"
+  roleGroup: "그룹"
+  roleRegion: "영역"
+  roleNavigation: "탐색"
+  roleTree: "트리"
+  roleTreeItem: "트리 항목"
+  roleToolbar: "도구 막대"
+  statePartiallyChecked: "부분 선택됨"
+  stateExpanded: "펼쳐짐"
+  stateCollapsed: "접힘"
+  statePressed: "눌림"
+  stateBusy: "사용 중"
+  spokenSeparator: ", "
+  keyEnter: "Enter"
+  keyEscape: "Esc"
+  keyTab: "Tab"
+  keyBackspace: "Backspace"
+  keyDelete: "Del"
+  keyHome: "Home"
+  keyEnd: "End"
+  keyPageUp: "PgUp"
+  keyPageDown: "PgDn"
+  keySpace: "Space"
+
+github.com/nsgo-dev/nsgo/updater/locales:
+  updateAvailable: "{app}의 새 버전을 사용할 수 있습니다"
+  updateAvailableMessage: "{app} {version}을(를) 사용할 수 있습니다. 현재 버전은 {current}입니다."
+  updateReadyMessage: "{app}의 새 빌드가 준비되었습니다. 사용하려면 다시 시작하세요."
+  update: "업데이트"
+  later: "나중에"
+  upToDate: "최신 버전입니다"
+  upToDateMessage: "{app} {version}은(는) 사용 가능한 최신 버전입니다."
+  updateError: "업데이트를 확인할 수 없습니다"
+  updateErrorMessage: "업데이트를 확인하는 중 문제가 발생했습니다. 나중에 다시 시도하세요."
+  installError: "업데이트를 설치할 수 없습니다"
+  installErrorMessage: "{app} {version}을(를) 다운로드하거나 설치할 수 없습니다. 페이지에서 직접 받을 수 있습니다."
+  openPage: "페이지 열기"
+  ok: "확인"
+  updateDevelopment: "개발 빌드이므로 자체 업데이트를 지원하지 않습니다."
+  updateChannel: "이 빌드는 이 앱이 아니라 배포 채널을 통해 업데이트됩니다."
+  updateStore: "{store}에서 이 앱을 설치했으며 업데이트를 관리합니다."
+
+github.com/nsgo-dev/nsgo/base/locales:
+  sortBy: "{column} 기준으로 정렬"
+  diffUnchangedLines: "변경되지 않은 {n}줄"
+  diffExpandAll: "모두 펼치기"
+  diffStage: "스테이지"
+  diffDiscardChanges: "변경 사항 버리기…"
+  collapseMerge: "병합 접기"
+  expandMerge: "병합 펼치기"
+  colorHue: "색조"
+  colorAlpha: "불투명도"
+  colorSaturationBrightness: "채도 및 명도"
+  colorHex: "16진수 색상"
+  colorEyeDropper: "화면에서 색상 선택"
+  colorFormat: "색상 형식"
+  colorCopy: "색상 복사"
+  colorRed: "빨강"
+  colorGreen: "초록"
+  colorBlue: "파랑"
+  colorHueDegrees: "색조 각도"
+  colorSaturationPercent: "채도 백분율"
+  colorBrightnessPercent: "명도 백분율"
+  colorLightnessPercent: "밝기 백분율"
+  colorOpacityPercent: "불투명도 백분율"
+  calendarPrevious: "이전 달"
+  calendarNext: "다음 달"
+  listClear: "지우기"
+  listNothingFound: "결과 없음"
+  listSearch: "검색"
+  commandSearch: "명령 검색"
+  commandSearchPlaceholder: "명령 검색…"
+  commandNoMatches: "일치하는 명령 없음"
+  commandLoading: "불러오는 중…"
+  commandList: "명령"
+  calendarMonth: "{d, date, ::yMMMM}"
+  calendarMonthName: "{d, date, ::MMM}"
+  calendarWeekday: "{d, date, ::EEEEE}"
+  calendarWeekdayName: "{d, date, ::EEEE}"
+  calendarDay: "{d, date, ::yMMMMEEEEd}"
+  breadcrumbsMore: "더 보기"
+  flowLabel: "노드 {nodes}개, 엣지 {edges}개"
+  emojiPicker: "이모지 선택기"
+  emojiSearch: "이모지 검색"
+  emojiSearchPlaceholder: "이모지 검색…"
+  emojiNoMatches: "일치하는 이모지 없음"
+  emojiCategories: "이모지 카테고리"
+  emojiSkinTone: "피부색"
+  emojiSkinToneDefault: "기본 피부색"
+  emojiSkinToneLight: "밝은 피부색"
+  emojiSkinToneMediumLight: "약간 밝은 피부색"
+  emojiSkinToneMedium: "중간 피부색"
+  emojiSkinToneMediumDark: "약간 어두운 피부색"
+  emojiSkinToneDark: "어두운 피부색"
+  emojiCategoryRecent: "최근 사용"
+  emojiCategorySmileys: "스마일리 및 감정"
+  emojiCategoryPeople: "사람 및 신체"
+  emojiCategoryAnimals: "동물 및 자연"
+  emojiCategoryFood: "음식 및 음료"
+  emojiCategoryTravel: "여행 및 장소"
+  emojiCategoryActivities: "활동"
+  emojiCategoryObjects: "사물"
+  emojiCategorySymbols: "기호"
+  emojiCategoryFlags: "깃발"
+  ratingValue: "별 {max}개 중 {value}"
+  listResults: "{n, plural, =0 {결과 없음} other {결과 #개}}"
+
+github.com/nsgo-dev/nsgo/base/textview/locales:
+  alertNote: "참고"
+  alertTip: "팁"
+  alertImportant: "중요"
+  alertWarning: "경고"
+  alertCaution: "주의"
+
+github.com/nsgo-dev/nsgo/mobile/locales:
+  tabBadgeNew: "신규"
+  shareSaved: "저장됨. 계속하려면 {app}을(를) 여세요."
+  shareFailed: "{app}에서 이 항목을 받을 수 없습니다. 다시 공유해 보세요."
+  shareTooLarge: "한 번에 공유하기에 항목이 너무 많습니다. 더 적거나 작은 항목을 공유하세요."
+  shareDone: "완료"
+  shareCancel: "취소"

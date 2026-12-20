@@ -8,136 +8,453 @@ import (
 	"strings"
 	"time"
 
-	"github.com/egoist/mygo/plugins/glass"
-	"github.com/egoist/mygo/ui"
+	"github.com/nsgo-dev/nsgo/base/dragdrop"
+	"github.com/nsgo-dev/nsgo/core"
+	"github.com/nsgo-dev/nsgo/icons/lucide"
+	"github.com/nsgo-dev/nsgo/ui"
 	"github.com/oneo-me/neohm/source/internal/ha"
 	"github.com/oneo-me/neohm/source/locales"
-	"github.com/oneo-me/onevra/source/components"
-	"github.com/oneo-me/onevra/source/icons/lucide"
 )
 
-// tileHeight is the height of a tile, about the width of a third of the
-// panel.
-const tileHeight = 112
+// tileHeight is the height of a home tile.
+const tileHeight core.Points = 112
 
-// pinnedID is the ID of the group of pinned tiles above Home's areas, which
-// no area of Home Assistant's slugs takes.
+// pinnedID is the ID of the group of pinned tiles above Home's areas.
 const pinnedID = "@pinned"
 
-// homePage is where the panel opens: Home Assistant's devices as tiles, by
-// area. radius rounds the corners the tiles scroll within.
-func (a *application) homePage(c *ui.Context, radius float32) {
-	pageFrame(c, radius, locales.Title(), func() {
-		pageHeader(c, locales.Title(), func() {
-			a.settingsButton(c)
-		})
-	}, func(top float32) {
+// homeDrag identifies an area or a tile being dragged.
+type homeDrag struct {
+	active       bool
+	area, entity string
+}
+
+// reorder records the order saved before a live drag so Escape or an outside
+// drop restores it.
+type reorder struct {
+	drag          homeDrag
+	areas, pinned []string
+	tiles         map[string][]string
+	moved         bool
+	dropped       bool
+}
+
+func cloneTileOrder(m map[string][]string) map[string][]string {
+	if m == nil {
+		return nil
+	}
+	out := make(map[string][]string, len(m))
+	for k, v := range m {
+		out[k] = slices.Clone(v)
+	}
+	return out
+}
+
+func (a *application) startReorder(d homeDrag) {
+	a.reorder = &reorder{
+		drag:   d,
+		areas:  slices.Clone(a.config.AreaOrder),
+		pinned: slices.Clone(a.config.Pinned),
+		tiles:  cloneTileOrder(a.config.TileOrder),
+	}
+	if a.dragSig != nil {
+		a.dragSig.Set(d)
+	}
+}
+
+func (a *application) endReorder(res dragdrop.Result) {
+	if a.dragSig != nil {
+		a.dragSig.Set(homeDrag{})
+	}
+	r := a.reorder
+	a.reorder = nil
+	if r == nil || !r.moved {
+		return
+	}
+	if res.Dropped || r.dropped {
+		a.save()
+		return
+	}
+	a.config.AreaOrder, a.config.TileOrder, a.config.Pinned = r.areas, r.tiles, r.pinned
+	a.arrange()
+	a.bumpHome()
+}
+
+type homeMode uint8
+
+const (
+	homeSetup homeMode = iota
+	homeEmpty
+	homeList
+)
+
+func (a *application) homePage(cx *core.Scope, radius func() core.Points, windowDrag bool) core.Node {
+	scrollRef := &core.Ref{}
+	header := pageHeader(
+		func() string { return locales.AppName(cx) },
+		a.settingsButton(cx),
+	)
+	mode := core.NewMemo(cx, func() homeMode {
+		a.trackHome()
+		a.trackState()
 		switch {
 		case !a.configured() || !a.listed:
-			a.setupView(c, top)
+			return homeSetup
 		case len(a.home) == 0:
-			ui.Column(c).Fill().Center().Gap(10).Padding(top, 24, 48, 24).Children(func() {
-				components.Icon(c, lucide.House).Size(44, 44).TextColor(inkMuted)
-				components.Text(c, locales.NoDevices()).FontSize(17).Bold().TextColor(ink)
-				components.Text(c, locales.NoDevicesBody()).Wrap().TextAlign(ui.Center).FontSize(13).TextColor(inkMuted).MaxWidth(260)
-			})
+			return homeEmpty
 		default:
-			scrollContent(c, &a.homeScroll, top, radius, 18, func() {
-				// A failure after the devices were read leaves them as last
-				// read.
-				if e := a.errorDisplay(); e != "" {
-					ui.Row(c).FillWidth().Gap(8).Padding(0, 4).AlignItems(ui.Center).Children(func() {
-						components.Icon(c, lucide.TriangleAlert).Size(16, 16).TextColor(danger).Shrink(0)
-						components.Text(c, e).FontSize(12).Wrap().TextColor(inkMuted).Grow(1).MinWidth(0)
-					})
-				}
-				// Releasing a drag anywhere among the areas keeps the order it
-				// shows; Escape, or releasing it elsewhere, restores the one
-				// before.
-				list := ui.Column(c).FillWidth().Gap(18)
-				if _, ok := ui.Drop[homeDrag](list); ok && a.reorder != nil {
-					a.reorder.dropped = true
-				}
-				list.Children(func() {
-					for _, s := range a.home {
-						a.area(c, s)
-					}
-				})
-			})
-			a.settleReorder(c)
+			return homeList
 		}
 	})
+	content := core.Dynamic(func(cx *core.Scope) core.Node {
+		switch mode.Get() {
+		case homeSetup:
+			return a.setupView(cx)
+		case homeEmpty:
+			return core.View{
+				Style: core.Style{
+					FlexGrow:       1,
+					Width:          core.Pct(100),
+					Height:         core.Pct(100),
+					JustifyContent: core.JustifyCenter,
+					AlignItems:     core.AlignCenter,
+					Gap:            10,
+					Padding:        core.Edges{Top: headerTotal, Right: 24, Bottom: 48, Left: 24},
+				},
+				Children: []core.Node{
+					core.Icon{
+						SVG:   lucide.House(),
+						Style: core.Style{Width: core.Pt(44), Height: core.Pt(44), Color: inkMuted},
+					},
+					core.Text{
+						ContentFunc: func() string { return locales.NoDevices(cx) },
+						Style:       core.Style{FontSize: 17, FontWeight: core.FontWeightBold, Color: ink},
+					},
+					core.Text{
+						ContentFunc: func() string { return locales.NoDevicesBody(cx) },
+						Style: core.Style{
+							FontSize:  13,
+							Color:     inkMuted,
+							TextAlign: core.TextAlignCenter,
+							MaxWidth:  core.Pt(260),
+						},
+					},
+				},
+			}
+		default:
+			return a.homeListView(cx, scrollRef)
+		}
+	})
+	return pageFrame(cx, radius, windowDrag, scrollRef, header, content)
 }
 
-// area shows the tiles of area s under its heading, which folds them away.
-// While another area is dragged over it, that area moves above or below
-// it, by the half of it under the pointer. The pinned tiles' group neither
-// folds nor moves, and stays above the areas.
-func (a *application) area(c *ui.Context, s ha.Section) {
-	col := ui.Column(c.Key("area:" + s.ID)).FillWidth().Gap(10)
-	if r := a.reorder; r != nil && !r.stale && r.drag.entity == "" && r.drag.area != s.ID && s.ID != pinnedID {
-		if _, y, over := col.PointerPosition(); over {
-			after := y >= col.LayoutBounds().H/2
-			r.move = func() { a.moveArea(r.drag.area, s.ID, after) }
-		}
+func (a *application) homeListView(cx *core.Scope, scrollRef *core.Ref) core.Node {
+	sections := func() []ha.Section {
+		a.trackHome()
+		return a.home
 	}
-	collapsed := slices.Contains(a.config.Collapsed, s.ID)
-	col.Children(func() {
-		switch {
-		case s.ID == pinnedID:
-			collapsed = false
-			ui.Row(c).FillWidth().Gap(6).Padding(2, 4).AlignItems(ui.Center).Children(func() {
-				areaHeading(c, locales.Pinned()).Grow(1).MinWidth(0).Margin(0)
-				components.Icon(c, lucide.Pin).Size(14, 14).TextColor(inkMuted)
-			})
-		case s.Area != "":
-			a.areaHeader(c, s, s.Area, collapsed)
-		case len(a.home) > 1:
-			a.areaHeader(c, s, locales.OtherDevices(), collapsed)
-		default:
-			collapsed = false
+	return dragdrop.Area{
+		Children: []core.Node{
+			scrollContent(
+				scrollRef,
+				core.Point{Y: a.homeScrollY},
+				func(e core.ScrollEvent) {
+					if !e.Stale {
+						a.homeScrollY = e.Offset.Y
+					}
+				},
+				18,
+				// Error banner when a refresh fails after devices were already listed.
+				core.Show{
+					When: func() bool {
+						a.trackState()
+						return a.errorDisplay(locales.For(cx)) != ""
+					},
+					Then: func(cx *core.Scope) core.Node {
+						return core.View{
+							Style: core.Style{
+								Width:      core.Pct(100),
+								Direction:  core.Row,
+								AlignItems: core.AlignCenter,
+								Gap:        8,
+								Padding:    core.Symmetric(0, 4),
+							},
+							Children: []core.Node{
+								core.Icon{
+									SVG:   lucide.TriangleAlert(),
+									Style: core.Style{Width: core.Pt(16), Height: core.Pt(16), Color: danger, FlexShrink: core.NoShrink},
+								},
+								core.Text{
+									ContentFunc: func() string {
+										a.trackState()
+										return a.errorDisplay(locales.For(cx))
+									},
+									Style: core.Style{FontSize: 12, Color: inkMuted, FlexGrow: 1, MinWidth: core.Pt(0)},
+								},
+							},
+						}
+					},
+				},
+				// Outer drop target so releasing anywhere among the areas keeps the order.
+				dragdrop.Target{
+					Accept: func(data any) bool {
+						_, ok := data.(homeDrag)
+						return ok
+					},
+					OnDrop: func(dragdrop.Event) {
+						if a.reorder != nil {
+							a.reorder.dropped = true
+						}
+					},
+					View: core.View{
+						Style: core.Style{Width: core.Pct(100), Gap: 18},
+						Children: []core.Node{
+							core.Each(sections, func(s ha.Section) string { return s.ID },
+								func(cx *core.Scope, item func() ha.Section, _ func() int) core.Node {
+									return a.areaView(cx, item)
+								},
+							),
+						},
+					},
+				},
+			),
+		},
+	}
+}
+
+func (a *application) areaView(cx *core.Scope, secFn func() ha.Section) core.Node {
+	var areaH core.Points
+	secID := secFn().ID
+
+	collapsed := func() bool {
+		a.trackHome()
+		if secID == pinnedID {
+			return false
 		}
-		if collapsed {
+		s := secFn()
+		if s.Area == "" && len(a.home) <= 1 {
+			return false
+		}
+		return slices.Contains(a.config.Collapsed, secID)
+	}
+
+	moveOver := func(ev dragdrop.Event) {
+		d, ok := ev.Data.(homeDrag)
+		if !ok || d.entity != "" || d.area == secID || secID == pinnedID {
 			return
 		}
-		ui.Grid(c).Columns(3).Gap(8).Children(func() {
-			for _, t := range s.Tiles {
-				a.tile(c, t, s)
+		after := areaH > 0 && ev.Position.Y >= areaH/2
+		a.moveArea(d.area, secID, after)
+	}
+
+	tilesFn := func() []ha.Tile {
+		a.trackHome()
+		return secFn().Tiles
+	}
+
+	type areaHeaderKind uint8
+	const (
+		headerNone areaHeaderKind = iota
+		headerPinned
+		headerNamed
+		headerOther
+	)
+	headerKind := core.NewMemo(cx, func() areaHeaderKind {
+		a.trackHome()
+		s := secFn()
+		switch {
+		case s.ID == pinnedID:
+			return headerPinned
+		case s.Area != "":
+			return headerNamed
+		case len(a.home) > 1:
+			return headerOther
+		default:
+			return headerNone
+		}
+	})
+
+	body := core.View{
+		Style: core.Style{Width: core.Pct(100), Gap: 10},
+		OnLayout: func(b core.Bounds) {
+			areaH = b.Size.Height
+		},
+		Children: []core.Node{
+			core.Dynamic(func(cx *core.Scope) core.Node {
+				switch headerKind.Get() {
+				case headerPinned:
+					return core.View{
+						Style: core.Style{
+							Width:      core.Pct(100),
+							Direction:  core.Row,
+							AlignItems: core.AlignCenter,
+							Gap:        6,
+							Padding:    core.Symmetric(2, 4),
+						},
+						Children: []core.Node{
+							core.Text{
+								ContentFunc: func() string { return locales.Pinned(cx) },
+								MaxLines:    1,
+								Style: core.Style{
+									FontSize:   13,
+									FontWeight: core.FontWeightBold,
+									Color:      inkMuted,
+									FlexGrow:   1,
+									MinWidth:   core.Pt(0),
+								},
+							},
+							core.Icon{
+								SVG:   lucide.Pin(),
+								Style: core.Style{Width: core.Pt(14), Height: core.Pt(14), Color: inkMuted},
+							},
+						},
+					}
+				case headerNamed:
+					return a.areaHeader(cx, secID, func() string { return secFn().Area }, collapsed)
+				case headerOther:
+					return a.areaHeader(cx, secID, func() string { return locales.OtherDevices(cx) }, collapsed)
+				default:
+					return nil
+				}
+			}),
+			core.Show{
+				When: func() bool { return !collapsed() },
+				Then: func(cx *core.Scope) core.Node {
+					return core.View{
+						Style: core.Style{
+							Display:             core.DisplayGrid,
+							GridTemplateColumns: "repeat(3, minmax(0, 1fr))",
+							Gap:                 8,
+							Width:               core.Pct(100),
+						},
+						Children: []core.Node{
+							core.Each(tilesFn, func(t ha.Tile) string { return t.Entity.EntityID },
+								func(cx *core.Scope, item func() ha.Tile, _ func() int) core.Node {
+									return a.tileCard(cx, item, secFn)
+								},
+							),
+						},
+					}
+				},
+			},
+		},
+	}
+
+	if secID == pinnedID {
+		return body
+	}
+	return dragdrop.Target{
+		Accept: func(data any) bool {
+			d, ok := data.(homeDrag)
+			return ok && d.entity == "" && d.area != secID
+		},
+		OnEnter: moveOver,
+		OnMove:  moveOver,
+		OnDrop: func(dragdrop.Event) {
+			if a.reorder != nil {
+				a.reorder.dropped = true
 			}
-		})
-	})
-}
-
-// areaHeader names area s, and folds its tiles away or shows them again as
-// it is clicked. Dragging it moves the area among the others.
-func (a *application) areaHeader(c *ui.Context, s ha.Section, name string, collapsed bool) {
-	h := ui.ButtonBase(c).Row().FillWidth().Gap(6).Padding(2, 4).AlignItems(ui.Center).Label(name).Expanded(!collapsed)
-	if a.areaCount() > 1 {
-		d := homeDrag{area: s.ID}
-		h.Drag(d)
-		if h.Dragging() {
-			a.dragging(d)
-			h.Opacity(0.4)
-		}
-	}
-	turn := float32(0)
-	if collapsed {
-		turn = 1
-	}
-	turn = h.Animate("turn", turn, 160*time.Millisecond)
-	h.Children(func() {
-		areaHeading(c, name).Grow(1).MinWidth(0).Margin(0)
-		if collapsed {
-			components.Text(c, strconv.Itoa(len(s.Tiles))).FontSize(12).TextColor(inkMuted)
-		}
-		components.Icon(c, lucide.ChevronDown).Size(14, 14).TextColor(inkMuted).Rotate(-90 * turn)
-	})
-	if h.Clicked() {
-		a.toggleArea(s.ID)
+		},
+		View: body,
 	}
 }
 
-// areaCount is how many areas Home shows, without the pinned tiles' group.
+func (a *application) areaHeader(cx *core.Scope, secID string, name func() string, collapsed func() bool) core.Node {
+	headerBtn := core.View{
+		Role:      core.RoleButton,
+		LabelFunc: name,
+		Expanded:  func() bool { return !collapsed() },
+		OnPress: func(core.PressEvent) {
+			a.toggleArea(secID)
+		},
+		StyleFunc: func() core.Style {
+			s := core.Style{
+				Width:      core.Pct(100),
+				Direction:  core.Row,
+				AlignItems: core.AlignCenter,
+				Gap:        6,
+				Padding:    core.Symmetric(2, 4),
+			}
+			if a.dragSig != nil {
+				d := a.dragSig.Get()
+				if d.active && d.entity == "" && d.area == secID {
+					s.Opacity = core.Alpha(0.4)
+				}
+			}
+			return s
+		},
+		Children: []core.Node{
+			core.Text{
+				ContentFunc: name,
+				MaxLines:    1,
+				Style: core.Style{
+					FontSize:   13,
+					FontWeight: core.FontWeightBold,
+					Color:      inkMuted,
+					FlexGrow:   1,
+					MinWidth:   core.Pt(0),
+				},
+			},
+			core.Show{
+				When: collapsed,
+				Then: func(cx *core.Scope) core.Node {
+					return core.Text{
+						ContentFunc: func() string {
+							a.trackHome()
+							for _, s := range a.home {
+								if s.ID == secID {
+									return strconv.Itoa(len(s.Tiles))
+								}
+							}
+							return ""
+						},
+						Style: core.Style{FontSize: 12, Color: inkMuted},
+					}
+				},
+			},
+			core.Icon{
+				SVG: lucide.ChevronDown(),
+				StyleFunc: func() core.Style {
+					rot := float32(0)
+					if collapsed() {
+						rot = -90
+					}
+					return core.Style{
+						Width:      core.Pt(14),
+						Height:     core.Pt(14),
+						Color:      inkMuted,
+						Transform:  core.Transform{Rotate: rot},
+						Transition: core.Transition{Duration: 160 * time.Millisecond},
+					}
+				},
+			},
+		},
+	}
+
+	if a.areaCount() <= 1 {
+		return headerBtn
+	}
+	return dragdrop.Source{
+		View: headerBtn,
+		Data: func() any { return homeDrag{active: true, area: secID} },
+		Preview: func(any) core.Node {
+			return core.View{
+				Style: glassStyle(rgba(20, 30, 60, 0.9), 10, false).Merge(core.Style{
+					Padding: core.Symmetric(4, 10),
+				}),
+				Children: []core.Node{
+					core.Text{Content: name(), Style: core.Style{FontSize: 13, FontWeight: core.FontWeightBold, Color: ink}},
+				},
+			}
+		},
+		OnStart: func(data any) {
+			if d, ok := data.(homeDrag); ok {
+				a.startReorder(d)
+			}
+		},
+		OnEnd: a.endReorder,
+	}
+}
+
 func (a *application) areaCount() int {
 	if len(a.home) > 0 && a.home[0].ID == pinnedID {
 		return len(a.home) - 1
@@ -145,7 +462,6 @@ func (a *application) areaCount() int {
 	return len(a.home)
 }
 
-// toggleArea folds away the tiles of area id, or shows them again.
 func (a *application) toggleArea(id string) {
 	if i := slices.Index(a.config.Collapsed, id); i >= 0 {
 		a.config.Collapsed = slices.Delete(slices.Clone(a.config.Collapsed), i, i+1)
@@ -153,10 +469,9 @@ func (a *application) toggleArea(id string) {
 		a.config.Collapsed = append(slices.Clone(a.config.Collapsed), id)
 	}
 	a.save()
+	a.bumpHome()
 }
 
-// togglePin pins the tile of entity id above Home's areas, after the tiles
-// pinned before, or returns it to its area.
 func (a *application) togglePin(id string) {
 	if i := slices.Index(a.config.Pinned, id); i >= 0 {
 		a.config.Pinned = slices.Delete(slices.Clone(a.config.Pinned), i, i+1)
@@ -165,68 +480,9 @@ func (a *application) togglePin(id string) {
 	}
 	a.arrange()
 	a.save()
+	a.bumpHome()
 }
 
-// homeDrag is an area of Home being dragged to another place among the
-// others, or, when entity is set, the tile of entity within its area.
-type homeDrag struct{ area, entity string }
-
-// reorder is a drag moving an area or a tile of Home, as it goes: the
-// order saved as it started, which it returns to unless it drops among the
-// areas, and the move the frame found the pointer asks for.
-type reorder struct {
-	drag          homeDrag
-	areas, pinned []string
-	tiles         map[string][]string
-	move          func()
-	// active reports that the source dragged this frame, moved that the
-	// order changed and dropped that the drag dropped among the areas.
-	// stale reports that the frame's pointer is placed on the layout from
-	// before the last move.
-	active, moved, dropped, stale bool
-}
-
-// dragging reports that the source of d drags it this frame, which starts
-// a reorder.
-func (a *application) dragging(d homeDrag) {
-	if a.reorder == nil {
-		a.reorder = &reorder{drag: d, areas: a.config.AreaOrder, pinned: a.config.Pinned, tiles: maps.Clone(a.config.TileOrder)}
-	}
-	a.reorder.active = true
-}
-
-// settleReorder moves what the frame's drag asks to, once Home is built,
-// and ends a drag no longer dragging: it keeps the order shown if the drag
-// dropped among the areas, and restores the one before otherwise.
-func (a *application) settleReorder(c *ui.Context) {
-	r := a.reorder
-	if r == nil {
-		return
-	}
-	r.stale = r.move != nil
-	if r.move != nil {
-		r.move()
-		r.move = nil
-		c.Invalidate()
-	}
-	if r.active {
-		r.active = false
-		return
-	}
-	a.reorder = nil
-	if !r.moved {
-		return
-	}
-	if r.dropped {
-		a.save()
-		return
-	}
-	a.config.AreaOrder, a.config.TileOrder, a.config.Pinned = r.areas, r.tiles, r.pinned
-	a.arrange()
-	c.Invalidate()
-}
-
-// moveArea moves area id above area target, or below it after.
 func (a *application) moveArea(id, target string, after bool) {
 	i := slices.IndexFunc(a.home, func(s ha.Section) bool { return s.ID == id })
 	to := slices.IndexFunc(a.home, func(s ha.Section) bool { return s.ID == target })
@@ -243,24 +499,25 @@ func (a *application) moveArea(id, target string, after bool) {
 		return
 	}
 	s := a.home[i]
-	a.home = slices.Insert(slices.Delete(a.home, i, i+1), to, s)
+	a.home = slices.Insert(slices.Delete(slices.Clone(a.home), i, i+1), to, s)
 	a.config.AreaOrder = nil
 	for _, s := range a.home {
 		if s.ID != pinnedID {
 			a.config.AreaOrder = append(a.config.AreaOrder, s.ID)
 		}
 	}
-	a.reorder.moved = true
+	if a.reorder != nil {
+		a.reorder.moved = true
+	}
+	a.bumpHome()
 }
 
-// moveTile moves the tile of entity id into the place of target's in area,
-// which moves the tiles between them by one.
 func (a *application) moveTile(area, id, target string) {
 	k := slices.IndexFunc(a.home, func(s ha.Section) bool { return s.ID == area })
 	if k < 0 {
 		return
 	}
-	tiles := a.home[k].Tiles
+	tiles := slices.Clone(a.home[k].Tiles)
 	i := slices.IndexFunc(tiles, func(t ha.Tile) bool { return t.Entity.EntityID == id })
 	to := slices.IndexFunc(tiles, func(t ha.Tile) bool { return t.Entity.EntityID == target })
 	if i < 0 || to < 0 || i == to {
@@ -268,10 +525,15 @@ func (a *application) moveTile(area, id, target string) {
 	}
 	t := tiles[i]
 	tiles = slices.Insert(slices.Delete(tiles, i, i+1), to, t)
-	a.home[k].Tiles = tiles
-	a.reorder.moved = true
+	home := slices.Clone(a.home)
+	home[k].Tiles = tiles
+	a.home = home
+	if a.reorder != nil {
+		a.reorder.moved = true
+	}
 	if area == pinnedID {
 		a.config.Pinned = tileIDs(tiles)
+		a.bumpHome()
 		return
 	}
 	a.config.TileOrder = maps.Clone(a.config.TileOrder)
@@ -279,6 +541,7 @@ func (a *application) moveTile(area, id, target string) {
 		a.config.TileOrder = map[string][]string{}
 	}
 	a.config.TileOrder[area] = tileIDs(tiles)
+	a.bumpHome()
 }
 
 func tileIDs(tiles []ha.Tile) []string {
@@ -289,10 +552,6 @@ func tileIDs(tiles []ha.Tile) []string {
 	return ids
 }
 
-// arrange shows the areas Home Assistant arranges on Home as the user
-// arranged them: the tiles pinned in a group above the areas, then the
-// areas, and the tiles of each, in the order they were dragged into. An
-// area left without tiles drops out.
 func (a *application) arrange() {
 	var pinned []ha.Tile
 	var home []ha.Section
@@ -316,9 +575,6 @@ func (a *application) arrange() {
 	a.home = home
 }
 
-// arrange orders the areas of home by their IDs in areas, and the tiles of
-// each by their entities in tiles. What these miss follows in the order it
-// has.
 func arrange(home []ha.Section, areas []string, tiles map[string][]string) []ha.Section {
 	slices.SortStableFunc(home, func(x, y ha.Section) int {
 		return cmp.Compare(rank(areas, x.ID), rank(areas, y.ID))
@@ -333,7 +589,6 @@ func arrange(home []ha.Section, areas []string, tiles map[string][]string) []ha.
 	return home
 }
 
-// rank is the place of id in order, past its end when order misses it.
 func rank(order []string, id string) int {
 	if i := slices.Index(order, id); i >= 0 {
 		return i
@@ -341,157 +596,392 @@ func rank(order []string, id string) int {
 	return len(order)
 }
 
-// settingsButton opens Settings, marked with a dot while a newer version
-// waits there to be installed.
-func (a *application) settingsButton(c *ui.Context) {
-	if a.upd.phase != updateAvailable {
-		if circleButton(c, lucide.Settings, locales.SettingsTitle(), 36, false).Clicked() {
-			a.showSettings()
-		}
-		return
+func (a *application) settingsButton(cx *core.Scope) core.Node {
+	hasUpdate := func() bool {
+		a.trackUpd()
+		return a.upd.phase == updateAvailable
 	}
-	ui.Box(c).Shrink(0).Children(func() {
-		if circleButton(c, lucide.Settings, locales.SettingsUpdate(), 36, false).Clicked() {
-			a.showSettings()
+	label := func() string {
+		if hasUpdate() {
+			return locales.SettingsUpdate(cx)
 		}
-		ui.Box(c).Size(10, 10).Radius(5).Background(accent).Border(2, panelTop).Absolute().Top(0).Right(0)
-	})
+		return locales.SettingsTitle(cx)
+	}
+	return core.View{
+		Style: core.Style{FlexShrink: core.NoShrink, Position: core.Relative},
+		Children: []core.Node{
+			ui.IconButton{
+				Icon:      lucide.Settings,
+				LabelFunc: label,
+				Variant:   ui.IconButtonFilled,
+				Size:      36,
+				IconSize:  18,
+				Fill:      ui.Fixed(rgba(255, 255, 255, 0.08)),
+				Tint:      ui.Fixed(ink),
+				OnPress:   func() { a.showSettings() },
+			},
+			core.Show{
+				When: hasUpdate,
+				Then: func(cx *core.Scope) core.Node {
+					return core.View{
+						PointerEvents: core.PointerEventsNone,
+						Style: core.Style{
+							Position:     core.Absolute,
+							Top:          core.Pt(0),
+							Right:        core.Pt(0),
+							Width:        core.Pt(10),
+							Height:       core.Pt(10),
+							CornerRadius: 5,
+							Background:   accent,
+							BorderWidth:  2,
+							BorderColor:  panelTop,
+						},
+					}
+				},
+			},
+		},
+	}
 }
 
-func areaHeading(c *ui.Context, name string) ui.Element {
-	return components.Text(c, name).FontSize(13).Bold().TextColor(inkMuted).SingleLine().Ellipsis("…").Margin(0, 4)
+func (a *application) setupView(cx *core.Scope) core.Node {
+	loading := func() bool {
+		a.trackState()
+		return a.configured() && a.errorKey == ""
+	}
+	return core.View{
+		Style: core.Style{
+			FlexGrow:       1,
+			Width:          core.Pct(100),
+			Height:         core.Pct(100),
+			JustifyContent: core.JustifyCenter,
+			AlignItems:     core.AlignCenter,
+			Gap:            14,
+			Padding:        core.Edges{Top: headerTotal, Right: 24, Bottom: 48, Left: 24},
+		},
+		Children: []core.Node{
+			core.Icon{
+				SVG:   lucide.House(),
+				Style: core.Style{Width: core.Pt(48), Height: core.Pt(48), Color: accent},
+			},
+			core.Show{
+				When: loading,
+				Then: func(cx *core.Scope) core.Node {
+					return ui.Spinner{Size: 28}
+				},
+				Else: func(cx *core.Scope) core.Node {
+					return core.View{
+						Style: core.Style{AlignItems: core.AlignCenter, Gap: 14},
+						Children: []core.Node{
+							core.Text{
+								ContentFunc: func() string { return locales.SetupTitle(cx) },
+								Style:       core.Style{FontSize: 18, FontWeight: core.FontWeightBold, Color: ink},
+							},
+							core.Text{
+								ContentFunc: func() string {
+									a.trackState()
+									msgs := locales.For(cx)
+									if e := a.errorDisplay(msgs); e != "" {
+										return e
+									}
+									return msgs.SetupBody()
+								},
+								Style: core.Style{
+									FontSize:  13,
+									Color:     inkMuted,
+									TextAlign: core.TextAlignCenter,
+									MaxWidth:  core.Pt(260),
+								},
+							},
+							ui.Button{
+								TextFunc: func() string { return locales.Settings(cx) },
+								Variant:  ui.ButtonPrimary,
+								Style:    core.Style{Height: core.Pt(36), Padding: core.Symmetric(0, 18), CornerRadius: 18},
+								OnPress:  func() { a.showSettings() },
+							},
+						},
+					}
+				},
+			},
+		},
+	}
 }
 
-// setupView stands in for the tiles until Home Assistant lists the devices:
-// it waits, asks for the connection or says what went wrong. top keeps it
-// clear of the header.
-func (a *application) setupView(c *ui.Context, top float32) {
-	ui.Column(c).Fill().Center().Gap(14).Padding(top, 24, 48, 24).Children(func() {
-		components.Icon(c, lucide.House).Size(48, 48).TextColor(accent)
-		if a.configured() && a.errorKey == "" {
-			components.Spinner(c, components.SpinnerRing)
-			return
-		}
-		components.Text(c, locales.SetupTitle()).FontSize(18).Bold().TextColor(ink)
-		msg := locales.SetupBody()
-		if e := a.errorDisplay(); e != "" {
-			msg = e
-		}
-		components.Text(c, msg).Wrap().TextAlign(ui.Center).FontSize(13).TextColor(inkMuted).MaxWidth(260)
-		components.Button(c, locales.Settings(), components.ButtonPrimary).OnClick(a.showSettings)
-	})
-}
+func (a *application) tileCard(cx *core.Scope, tileFn func() ha.Tile, secFn func() ha.Section) core.Node {
+	entityID := tileFn().Entity.EntityID
+	secID := secFn().ID
 
-// tile shows one device: what it is, its name and its main state, lit in
-// its color while it is on, open or at work. A click switches a device that
-// switches on and off, or opens and closes, whose page then opens from the
-// button in the corner; it opens the page of any other, an air
-// conditioner's controls.
-//
-// Dragging the tile moves it within its area, sec: into the place of the
-// tile under the pointer. Its context menu pins it above the areas, or
-// returns it to its area.
-func (a *application) tile(c *ui.Context, t ha.Tile, sec ha.Section) {
-	s := a.held(t.Entity)
-	v := a.tileView(t, s)
-	name := tileName(t.Name, sec.Area)
-	_, switches := s.Toggle()
-	box := ui.Box(c.Key(s.EntityID)).Height(tileHeight)
-	if len(sec.Tiles) > 1 {
-		d := homeDrag{area: sec.ID, entity: s.EntityID}
-		box.Drag(d)
-		if box.Dragging() {
-			a.dragging(d)
-			box.Opacity(0.4)
-		}
+	state := func() ha.State {
+		a.trackState()
+		return a.held(tileFn().Entity)
 	}
-	if r := a.reorder; r != nil && !r.stale && r.drag.area == sec.ID && r.drag.entity != "" && r.drag.entity != s.EntityID {
-		if _, _, over := box.PointerPosition(); over {
-			r.move = func() { a.moveTile(sec.ID, r.drag.entity, s.EntityID) }
-		}
+	view := func() tileView {
+		a.trackState()
+		t := tileFn()
+		return a.tileView(locales.For(cx), t, a.held(t.Entity))
 	}
-	box.Children(func() {
-		e := ui.ButtonBase(c).Fill().Radius(20).Padding(12).Column().AlignItems(ui.Start)
-		if switches {
-			e.Label(locales.QuickSwitch(name)).Disabled(!s.Available())
-			e.Role(ui.RoleSwitch).Checked(v.lit).Value(v.status)
-		} else {
-			e.Label(name + ", " + v.status)
-		}
-		level := float32(0)
-		if v.lit {
-			level = 1
-		}
-		level = e.Animate("lit", level, 220*time.Millisecond)
-		// The tile is glass, tinted in its color while lit, which swells a
-		// little as it is pressed.
-		tint := ui.RGBA(255, 255, 255, 0.04).Mix(v.color.Alpha(0.3), level)
-		e.Material(glass.Glass{Tint: tint, Interactive: true}).
-			Shadow(0, 8, 24, 0, v.color.Alpha(0.28*level))
-		if !s.Available() {
-			e.Opacity(0.45)
-		}
-		pin := locales.Pin()
-		if sec.ID == pinnedID {
-			pin = locales.Unpin()
-		}
-		e.ContextMenu(func(m *ui.Menu) {
-			if m.Item(pin).Chosen() {
-				a.togglePin(s.EntityID)
+	name := func() string {
+		a.trackHome()
+		return tileName(tileFn().Name, secFn().Area)
+	}
+	switches := func() bool {
+		_, ok := state().Toggle()
+		return ok
+	}
+
+	card := core.View{
+		Role: func() core.Role {
+			if switches() {
+				return core.RoleSwitch
 			}
-		})
-		e.Children(func() {
-			deviceDisc(c, v, level, 36)
-			ui.Spacer(c)
-			components.Text(c, name).FontSize(13).FontWeight(600).TextColor(ink).MaxLines(2)
-			components.Text(c, v.status).FontSize(12).TextColor(inkMuted.Mix(v.color.Mix(ink, 0.4), level)).
-				SingleLine().Ellipsis("…").Margin(2, 0, 0, 0)
-		})
-		switch {
-		case !e.Clicked():
-		case switches:
-			a.toggle(s)
-		default:
+			return core.RoleButton
+		}(),
+		LabelFunc: func() string {
+			n := name()
+			if switches() {
+				return locales.QuickSwitch(cx, n)
+			}
+			return n + ", " + view().status
+		},
+		Disabled: func() bool {
+			return switches() && !state().Available()
+		},
+		Checked: func() bool {
+			return switches() && view().lit
+		},
+		OnPress: func(core.PressEvent) {
+			t := tileFn()
+			s := a.held(t.Entity)
+			if _, ok := s.Toggle(); ok {
+				if s.Available() {
+					a.toggle(s)
+				}
+				return
+			}
 			a.open(t)
-		}
-		if switches {
-			if circleButton(c, lucide.ChevronRight, locales.DeviceDetails(name), 28, false).Absolute().Top(16).Right(12).Clicked() {
-				a.open(t)
+		},
+		StyleFunc: func() core.Style {
+			v := view()
+			s := state()
+			level := float32(0)
+			if v.lit {
+				level = 1
 			}
-		}
-	})
+			tint := mixColor(rgba(255, 255, 255, 0.04), withAlpha(v.color, 0.30), level)
+			st := glassStyle(tint, 20, true).Merge(core.Style{
+				Width:          core.Pct(100),
+				Height:         core.Pt(tileHeight),
+				Padding:        core.All(12),
+				AlignItems:     core.AlignStart,
+				JustifyContent: core.JustifySpaceBetween,
+				Transition:     core.Transition{Duration: 220 * time.Millisecond},
+				Active: &core.Style{
+					Transform: core.Transform{ScaleX: 0.97, ScaleY: 0.97},
+				},
+				FocusVisible: &core.Style{
+					OutlineWidth:  2,
+					OutlineOffset: 2,
+					OutlineColor:  accent,
+				},
+			})
+			if level > 0 {
+				st.Shadows = []core.BoxShadow{{Offset: core.Point{Y: 8}, Blur: 24, Color: withAlpha(v.color, 0.28*level)}}
+			}
+			if !s.Available() {
+				st.Opacity = core.Alpha(0.45)
+			}
+			return st
+		},
+		Children: []core.Node{
+			deviceDisc(view, 36),
+			core.View{
+				Style: core.Style{Width: core.Pct(100)},
+				Children: []core.Node{
+					core.Text{
+						ContentFunc: name,
+						MaxLines:    2,
+						Style: core.Style{
+							FontSize:   13,
+							FontWeight: core.FontWeightSemibold,
+							Color:      ink,
+						},
+					},
+					core.Text{
+						ContentFunc: func() string { return view().status },
+						MaxLines:    1,
+						StyleFunc: func() core.Style {
+							v := view()
+							c := inkMuted
+							if v.lit {
+								c = mixColor(v.color, ink, 0.4)
+							}
+							return core.Style{
+								FontSize: 12,
+								Color:    c,
+								Margin:   core.Edges{Top: 2},
+							}
+						},
+					},
+				},
+			},
+		},
+	}
+
+	detailsBtn := core.Show{
+		When: switches,
+		Then: func(cx *core.Scope) core.Node {
+			return core.View{
+				Style: core.Style{
+					Position: core.Absolute,
+					Top:      core.Pt(16),
+					Right:    core.Pt(12),
+				},
+				Children: []core.Node{
+					ui.IconButton{
+						Icon:      lucide.ChevronRight,
+						LabelFunc: func() string { return locales.DeviceDetails(cx, name()) },
+						Variant:   ui.IconButtonFilled,
+						Size:      28,
+						IconSize:  14,
+						Fill:      ui.Fixed(rgba(255, 255, 255, 0.08)),
+						Tint:      ui.Fixed(ink),
+						OnPress:   func() { a.open(tileFn()) },
+					},
+				},
+			}
+		},
+	}
+
+	pinIcon := lucide.Pin
+	if secID == pinnedID {
+		pinIcon = lucide.PinOff
+	}
+	cardWithMenu := ui.ContextMenu{
+		Style:   core.Style{Width: core.Pct(100), Height: core.Pt(tileHeight)},
+		Trigger: card,
+		Children: []core.Node{
+			ui.MenuItem{
+				Icon: pinIcon,
+				TextFunc: func() string {
+					if secID == pinnedID {
+						return locales.Unpin(cx)
+					}
+					return locales.Pin(cx)
+				},
+				OnSelect: func() { a.togglePin(entityID) },
+			},
+		},
+	}
+
+	outer := core.View{
+		StyleFunc: func() core.Style {
+			st := core.Style{
+				Height:   core.Pt(tileHeight),
+				Position: core.Relative,
+			}
+			if a.dragSig != nil {
+				d := a.dragSig.Get()
+				if d.active && d.area == secID && d.entity == entityID {
+					st.Opacity = core.Alpha(0.4)
+				}
+			}
+			return st
+		},
+		Children: []core.Node{cardWithMenu, detailsBtn},
+	}
+
+	draggable := dragdrop.Source{
+		View: outer,
+		Data: func() any {
+			if len(secFn().Tiles) <= 1 {
+				return nil
+			}
+			return homeDrag{active: true, area: secID, entity: entityID}
+		},
+		Preview: func(any) core.Node {
+			return core.View{
+				Style: glassStyle(rgba(20, 30, 60, 0.92), 14, false).Merge(core.Style{
+					Padding: core.Symmetric(6, 12),
+				}),
+				Children: []core.Node{
+					core.Text{Content: name(), Style: core.Style{FontSize: 13, FontWeight: core.FontWeightSemibold, Color: ink}},
+				},
+			}
+		},
+		OnStart: func(data any) {
+			if d, ok := data.(homeDrag); ok && d.entity != "" {
+				a.startReorder(d)
+			}
+		},
+		OnEnd: a.endReorder,
+	}
+
+	return dragdrop.Target{
+		Accept: func(data any) bool {
+			d, ok := data.(homeDrag)
+			return ok && d.area == secID && d.entity != "" && d.entity != entityID
+		},
+		OnEnter: func(ev dragdrop.Event) {
+			if d, ok := ev.Data.(homeDrag); ok {
+				a.moveTile(secID, d.entity, entityID)
+			}
+		},
+		OnDrop: func(dragdrop.Event) {
+			if a.reorder != nil {
+				a.reorder.dropped = true
+			}
+		},
+		View: core.View{
+			Style:    core.Style{Height: core.Pt(tileHeight)},
+			Children: []core.Node{draggable},
+		},
+	}
 }
 
-// deviceDisc is the round icon of a device, filled with its color while it
-// is lit by level, size DIPs across.
-func deviceDisc(c *ui.Context, v tileView, level, size float32) ui.Element {
-	disc, glyph := ui.RGBA(255, 255, 255, 0.07).Mix(v.color, level), inkMuted.Mix(discInk, level)
-	if v.neutral {
-		disc, glyph = v.color.Alpha(0.16), v.color
+func deviceDisc(view func() tileView, size core.Points) core.Node {
+	iconSz := size * 19 / 36
+	return core.View{
+		StyleFunc: func() core.Style {
+			v := view()
+			disc := rgba(255, 255, 255, 0.07)
+			if v.neutral {
+				disc = withAlpha(v.color, 0.16)
+			} else if v.lit {
+				disc = v.color
+			}
+			return core.Style{
+				Width:          core.Pt(size),
+				Height:         core.Pt(size),
+				CornerRadius:   size / 2,
+				FlexShrink:     core.NoShrink,
+				Background:     disc,
+				JustifyContent: core.JustifyCenter,
+				AlignItems:     core.AlignCenter,
+				Transition:     core.Transition{Duration: 220 * time.Millisecond},
+			}
+		},
+		Children: []core.Node{
+			core.Icon{
+				SVGFunc: func() *core.SVG { return view().icon() },
+				StyleFunc: func() core.Style {
+					v := view()
+					glyph := inkMuted
+					if v.neutral {
+						glyph = v.color
+					} else if v.lit {
+						glyph = discInk
+					}
+					return core.Style{
+						Width:  core.Pt(iconSz),
+						Height: core.Pt(iconSz),
+						Color:  glyph,
+					}
+				},
+			},
+		},
 	}
-	icon := size * 19 / 36
-	return ui.Box(c).Size(size, size).Radius(size / 2).Shrink(0).Background(disc).Center().Children(func() {
-		components.Icon(c, v.icon).Size(icon, icon).TextColor(glyph)
-	})
 }
 
-// quickSwitch switches the device of entity s, as held, on and off, or
-// opens and closes it, if it does either; its element is empty otherwise.
-func (a *application) quickSwitch(c *ui.Context, s ha.State, v tileView, name string) ui.Element {
-	if _, ok := s.Toggle(); !ok {
-		return ui.Element{}
-	}
-	on := v.lit
-	sw := components.Switch(c, &on, locales.QuickSwitch(name), components.SwitchOptions{HideLabel: true})
-	sw.Disabled(!s.Available())
-	if on != v.lit {
-		a.toggle(s)
-	}
-	return sw
-}
-
-// open shows the page of the device of tile t: an air conditioner's
-// controls, else what its page shows of any other.
+// open shows the page of the device of tile t.
 func (a *application) open(t ha.Tile) {
 	if t.Entity.Domain() == "climate" {
 		a.openClimate(ha.ParseClimate(a.held(t.Entity)))
