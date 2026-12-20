@@ -4,87 +4,28 @@ import (
 	"math"
 	"time"
 
-	"github.com/egoist/mygo/ui"
-	"github.com/oneo-me/neohm/source/internal/ha"
+	"github.com/nsgo-dev/nsgo/core"
+	"github.com/nsgo-dev/nsgo/icons/lucide"
+	"github.com/nsgo-dev/nsgo/ui"
 	"github.com/oneo-me/neohm/source/locales"
-	"github.com/oneo-me/onevra/source/components"
-	"github.com/oneo-me/onevra/source/icons/lucide"
-	"github.com/oneo-me/onevra/source/theme"
 )
-
-// The panel keeps one dark look in both appearances, as a remote does.
-var (
-	panelTop    = ui.RGB(31, 45, 80)
-	panelBottom = ui.RGB(9, 14, 30)
-	ink         = ui.RGB(236, 241, 250)
-	inkMuted    = ui.RGBA(214, 224, 245, 0.62)
-	accent      = ui.RGB(80, 144, 255)
-	tileFace    = ui.RGBA(255, 255, 255, 0.045)
-	tileEdge    = ui.RGBA(255, 255, 255, 0.08)
-	danger      = ui.RGB(255, 99, 99)
-	// Devices glow in these while on; discInk draws on them.
-	amber    = ui.RGB(255, 190, 70)
-	green    = ui.RGB(95, 210, 140)
-	cyan     = ui.RGB(90, 205, 245)
-	teal     = ui.RGB(84, 214, 200)
-	orange   = ui.RGB(255, 150, 82)
-	lavender = ui.RGB(168, 140, 255)
-	pink     = ui.RGB(255, 120, 180)
-	discInk  = ui.RGB(14, 20, 38)
-)
-
-const (
-	// panelRadius rounds the pages, which keeps them clear of the corners
-	// the panel's window rounds.
-	panelRadius = 26
-	// pageFade is how far past its bar a page's header blurs the content
-	// under it: a device's page starts below that.
-	pageFade = 24
-	// listGap is how far past its bar a scrolling page's content and scroll
-	// bar start, where the blur no longer shows on text at rest.
-	listGap = 16
-)
-
-// pageBar floats a page's header over the top of its content, which blurs
-// under it the more the nearer the top.
-var pageBar = components.ScrollEdgeBarOptions{Style: components.ScrollEdgeBlur, Inset: 8, Height: 48, Color: panelTop.Alpha(0.5)}
-
-// panelTheme is Onevra's dark palette in the panel's colors, so that
-// components such as Switch match it.
-func panelTheme() *ui.Theme {
-	t := theme.Palette(true)
-	t.Background, t.Surface = panelBottom, tileFace
-	t.Text, t.TextMuted = ink, inkMuted
-	t.Accent, t.AccentHover, t.AccentPressed = accent, accent.Mix(ink, 0.12), accent.Mix(panelBottom, 0.15)
-	t.AccentText = ink
-	t.Border = ui.RGBA(255, 255, 255, 0.14)
-	return t
-}
-
-// windowTheme is the panel's theme in a window, whose header continues the
-// top of the panel's gradient.
-func windowTheme(*ui.Context) *ui.Theme {
-	t := panelTheme()
-	t.Background = panelTop
-	return t
-}
 
 // modeColor is the color of the air the unit blows in mode.
-func modeColor(mode string) ui.Color {
+func modeColor(mode string) core.Color {
 	switch mode {
 	case "heat":
 		return orange
 	case "dry":
 		return teal
 	case "fan_only":
-		return ui.RGB(170, 190, 230)
+		return rgb(170, 190, 230)
 	case "auto", "heat_cool":
 		return lavender
 	}
 	return accent
 }
 
-func modeIcon(mode string) func() *ui.SVG {
+func modeIcon(mode string) func() *core.SVG {
 	switch mode {
 	case "heat":
 		return lucide.Sun
@@ -100,247 +41,447 @@ func modeIcon(mode string) func() *ui.SVG {
 	return lucide.Snowflake
 }
 
-func (a *application) panelView(c *ui.Context) {
-	c.SetTheme(panelTheme())
-	a.scope(c)
-	if c.Shortcut(0, ui.KeyEscape) && !a.back() {
-		a.hidePanel()
-	}
-	if c.Shortcut(ui.Cmd, ui.KeyW) {
-		a.hidePanel()
-	}
-	detail := a.showsDetail()
-	unitTop := components.ScrollEdgeBarExtent(c, pageBar) + pageFade
-	ui.Column(c).Fill().Draw(func(p *ui.Painter, r ui.Rect) {
-		// The surface, opaque: the blur under the pages' headers sees only
-		// what the panel paints. The window rounds its corners.
-		p.FillGradient(r, ui.LinearGradient{From: panelTop, To: panelBottom, Angle: 180}, 0)
-		if detail {
-			// A soft glow behind the unit.
-			p.Shadow(ui.Rect{X: r.X + r.W/2 - 70, Y: r.Y + unitTop + 6, W: 140, H: 30}, 15, 0, 0, 60, 0, accent.Alpha(0.10))
+// panelRoot mounts the panel UI directly for tests.
+func (a *application) panelRoot(cx *core.Scope) core.Node {
+	return a.panelView(cx, true)
+}
+
+func (a *application) panelView(cx *core.Scope, isPanel bool) core.Node {
+	cx.SetTheme(neohmTheme())
+	a.initScope(cx)
+
+	cx.OnKeyWith("mod+q", core.KeyOptions{When: core.KeyAlways, OverModals: true}, func() {
+		a.quit()
+	})
+	cx.OnKeyWith("mod+,", core.KeyOptions{When: core.KeyAlways}, func() {
+		a.showSettings()
+	})
+	cx.OnKeyWith("mod+w", core.KeyOptions{When: core.KeyAlways}, func() {
+		if isPanel {
+			a.hidePanel()
+		} else if a.window != nil {
+			a.window.Close()
 		}
-	}).Children(func() { a.page(c, panelRadius) })
-}
+	})
+	cx.OnBackPress(func() bool {
+		if a.back() {
+			return true
+		}
+		if isPanel {
+			a.hidePanel()
+			return true
+		}
+		return false
+	})
 
-// windowView shows the panel's pages in a window, for when there is no menu
-// bar icon to anchor the panel to.
-func (a *application) windowView(c *ui.Context) {
-	a.scope(c)
-	if c.Shortcut(0, ui.KeyEscape) {
-		a.back()
+	radius := func() core.Points {
+		if isPanel {
+			return panelRadius
+		}
+		return 0
 	}
-	if c.Shortcut(ui.Cmd, ui.KeyW) {
-		a.window.Window().Close()
-	}
-	ui.Column(c).Fill().Draw(func(p *ui.Painter, r ui.Rect) {
-		p.FillGradient(r, ui.LinearGradient{From: panelTop, To: panelBottom, Angle: 180}, 0)
-	}).Children(func() { a.page(c, 0) })
-}
+	windowDrag := !isPanel
 
-// page builds Settings, the air conditioner opened, the page of another
-// device or the home page, whichever the panel shows. radius rounds the
-// corners of the surface they show on.
-func (a *application) page(c *ui.Context, radius float32) {
-	t, area, device := a.tileOf(a.device)
-	switch {
-	case a.settingsOpen:
-		a.settingsPage(c, radius)
-	case a.showsDetail():
-		a.climatePage(c, radius)
-	case device:
-		a.devicePage(c, t, area, radius)
-	default:
-		a.homePage(c, radius)
+	return core.View{
+		StyleFunc: func() core.Style {
+			r := radius()
+			return core.Style{
+				Width:        core.Pct(100),
+				Height:       core.Pct(100),
+				FlexGrow:     1,
+				Background:   panelTop,
+				Gradients:    []core.Gradient{core.LinearGradient(180, panelTop, panelBottom)},
+				CornerRadius: r,
+				Overflow:     core.Hidden,
+				Color:        ink,
+			}
+		},
+		Children: []core.Node{
+			core.Dynamic(func(cx *core.Scope) core.Node {
+				a.trackNav()
+				switch {
+				case a.settingsOpen:
+					return a.settingsPage(cx, radius, windowDrag)
+				case a.showsDetail():
+					return a.climatePage(cx, radius, windowDrag)
+				case a.hasOpenDevice():
+					return a.devicePage(cx, a.device, radius, windowDrag)
+				default:
+					return a.homePage(cx, radius, windowDrag)
+				}
+			}),
+		},
 	}
 }
 
 func (a *application) showsDetail() bool { return a.detail && a.hasClimate && !a.settingsOpen }
 
-// pageFrame builds a page whose content reaches the top of the panel, under
-// the bar of its header, which label names. content fills the page and
-// keeps its controls clear of the bar by top. The page, the header's blur
-// included, keeps within the panel's corners, rounded by radius.
-func pageFrame(c *ui.Context, radius float32, label string, header func(), content func(top float32)) {
-	ui.Box(c).Fill().Radius(radius).Clip().Children(func() {
-		content(components.ScrollEdgeBarExtent(c, pageBar))
-		components.ScrollEdgeBar(c, pageBar, header).Label(label)
-	})
+func (a *application) hasOpenDevice() bool {
+	_, _, ok := a.tileOf(a.device)
+	return ok
 }
 
-// scrollContent scrolls a page's content across the whole panel, its scroll
-// bar along the edge, both clear of the header below top and of the bottom
-// corners, rounded by radius, and inset from the sides by side. s keeps how
-// far it is scrolled, if not nil.
-func scrollContent(c *ui.Context, s *ui.ScrollState, top, radius, side float32, content func()) {
-	components.ScrollView(c, components.ScrollViewOptions{}).Fill().TrackScroll(s).ScrollbarInsets(top+listGap, 0, radius).Children(func() {
-		ui.Column(c).FillWidth().Padding(top+listGap, side, 18, side).Gap(18).Children(content)
-	})
-}
-
-// pageHeader titles a page in its bar, with its actions at the right.
-func pageHeader(c *ui.Context, title string, actions func()) {
-	components.Text(c, title).FontSize(20).Bold().TextColor(ink).SingleLine().Ellipsis("…").Grow(1).MinWidth(0).MarginStart(8)
-	actions()
-}
-
-// backButton leads from a device's page back to the home page.
-func (a *application) backButton(c *ui.Context) {
-	if circleButton(c, lucide.ChevronLeft, locales.Back(), headerButton, false).Clicked() {
-		a.closeDevice()
+// pageHeader titles a page in its floating header bar, with actions at right.
+func pageHeader(title func() string, actions core.Node) core.Node {
+	return core.View{
+		Style: core.Style{
+			Width:      core.Pct(100),
+			Direction:  core.Row,
+			AlignItems: core.AlignCenter,
+			Gap:        8,
+		},
+		Children: []core.Node{
+			core.Text{
+				ContentFunc: title,
+				MaxLines:    1,
+				Style: core.Style{
+					FontSize:   20,
+					FontWeight: core.FontWeightBold,
+					Color:      ink,
+					FlexGrow:   1,
+					MinWidth:   core.Pt(0),
+					Margin:     core.Edges{Left: 8},
+				},
+			},
+			actions,
+		},
 	}
 }
 
-// headerButton is how wide the buttons of a titled header are: the back
-// button at its left and the power button at its right. headerSide is the
-// width of each side.
-const headerButton, headerSide = 36, 36
+const headerButton, headerSide core.Points = 36, 36
 
-// titledHeader centers title, and what subtitle adds below it, between the
-// back button and the controls trailing builds. Sides of one width keep it
-// centered with or without them.
-func (a *application) titledHeader(c *ui.Context, title string, subtitle, trailing func()) {
-	ui.Row(c).Width(headerSide).Shrink(0).Children(func() { a.backButton(c) })
-	ui.Column(c).Grow(1).Basis(0).MinWidth(0).Gap(2).Children(func() {
-		components.Text(c, title).FontSize(16).Bold().TextColor(ink).SingleLine().Ellipsis("…").FillWidth().TextAlign(ui.Center)
-		subtitle()
-	})
-	ui.Row(c).Width(headerSide).Shrink(0).Justify(ui.End).Children(trailing)
+func (a *application) backButton(cx *core.Scope) core.Node {
+	return ui.IconButton{
+		Icon:      lucide.ChevronLeft,
+		LabelFunc: func() string { return locales.Back(cx) },
+		Variant:   ui.IconButtonFilled,
+		Size:      headerButton,
+		IconSize:  18,
+		Fill:      ui.Fixed(rgba(255, 255, 255, 0.08)),
+		Tint:      ui.Fixed(ink),
+		OnPress:   func() { a.closeDevice() },
+	}
 }
 
-// headerSubtitle is a line below a header's title.
-func headerSubtitle(c *ui.Context, text string, color ui.Color) {
-	components.Text(c, text).FontSize(12).TextColor(color).SingleLine().Ellipsis("…").FillWidth().TextAlign(ui.Center)
+func (a *application) titledHeader(cx *core.Scope, title func() string, subtitle core.Node, trailing core.Node) core.Node {
+	return core.View{
+		Style: core.Style{
+			Width:      core.Pct(100),
+			Direction:  core.Row,
+			AlignItems: core.AlignCenter,
+			Gap:        8,
+		},
+		Children: []core.Node{
+			core.View{
+				Style: core.Style{
+					Width:      core.Pt(headerSide),
+					FlexShrink: core.NoShrink,
+					Direction:  core.Row,
+					AlignItems: core.AlignCenter,
+				},
+				Children: []core.Node{a.backButton(cx)},
+			},
+			core.View{
+				Style: core.Style{
+					FlexGrow:   1,
+					FlexBasis:  core.Pt(0),
+					MinWidth:   core.Pt(0),
+					Gap:        2,
+					AlignItems: core.AlignCenter,
+				},
+				Children: []core.Node{
+					core.Text{
+						ContentFunc: title,
+						MaxLines:    1,
+						Style: core.Style{
+							FontSize:   16,
+							FontWeight: core.FontWeightBold,
+							Color:      ink,
+							Width:      core.Pct(100),
+							TextAlign:  core.TextAlignCenter,
+						},
+					},
+					subtitle,
+				},
+			},
+			core.View{
+				Style: core.Style{
+					Width:          core.Pt(headerSide),
+					FlexShrink:     core.NoShrink,
+					Direction:      core.Row,
+					JustifyContent: core.JustifyEnd,
+					AlignItems:     core.AlignCenter,
+				},
+				Children: []core.Node{trailing},
+			},
+		},
+	}
 }
 
-// climatePage controls the air conditioner opened. radius rounds the
-// corners of the surface it shows on.
-func (a *application) climatePage(c *ui.Context, radius float32) {
-	pageFrame(c, radius, a.climate.Name, func() { a.climateHeader(c) }, func(top float32) {
-		ui.Column(c).Fill().Padding(top+pageFade, 18, 18, 18).Children(func() {
-			a.unitView(c)
-			ui.Spacer(c)
-			a.temperatureRow(c)
-			a.sliderRow(c)
-			a.tiles(c)
-		})
-	})
+func headerSubtitle(text func() string, col func() core.Color) core.Node {
+	return core.Text{
+		ContentFunc: text,
+		MaxLines:    1,
+		StyleFunc: func() core.Style {
+			return core.Style{
+				FontSize:  12,
+				Color:     col(),
+				Width:     core.Pct(100),
+				TextAlign: core.TextAlignCenter,
+			}
+		},
+	}
 }
 
-// climateHeader leads back to the home page and names the air conditioner
-// and the room temperature, or what keeps it from being controlled, beside
-// the power button.
-func (a *application) climateHeader(c *ui.Context) {
-	cl := a.climate
-	a.titledHeader(c, cl.Name, func() {
-		if problem := a.problem(cl.Available()); problem != "" {
-			headerSubtitle(c, problem, danger)
-			return
+// climatePage controls the air conditioner opened.
+func (a *application) climatePage(cx *core.Scope, radius func() core.Points, windowDrag bool) core.Node {
+	header := a.climateHeader(cx)
+	content := core.View{
+		Style: core.Style{
+			FlexGrow: 1,
+			Width:    core.Pct(100),
+			Height:   core.Pct(100),
+			Padding:  core.Edges{Top: headerTotal + pageFade, Right: 18, Bottom: 18, Left: 18},
+		},
+		Children: []core.Node{
+			a.unitView(cx),
+			core.View{Style: core.Style{FlexGrow: 1}},
+			a.temperatureRow(cx),
+			a.climateSliderRow(cx),
+			a.climateTiles(cx),
+		},
+	}
+	return pageFrame(cx, radius, windowDrag, nil, header, content)
+}
+
+func (a *application) climateHeader(cx *core.Scope) core.Node {
+	title := func() string {
+		a.trackState()
+		return a.climate.Name
+	}
+	subtitle := core.Dynamic(func(cx *core.Scope) core.Node {
+		a.trackState()
+		msgs := locales.For(cx)
+		cl := a.climate
+		if problem := a.problem(msgs, cl.Available()); problem != "" {
+			return headerSubtitle(func() string { return problem }, func() core.Color { return danger })
 		}
 		current := "—"
 		if cl.HasCurrent {
 			current = formatTemp(math.Round(cl.Current*10)/10) + a.unit
 		}
-		ui.Row(c).Justify(ui.Center).AlignItems(ui.Center).Gap(4).Children(func() {
-			components.Icon(c, lucide.Thermometer).Size(13, 13).TextColor(accent)
-			components.Text(c, locales.Room()).FontSize(12).TextColor(inkMuted)
-			components.Text(c, current).FontSize(12).Bold().TextColor(ink)
-		})
-	}, func() { a.powerButton(c) })
+		return core.View{
+			Style: core.Style{
+				Direction:      core.Row,
+				JustifyContent: core.JustifyCenter,
+				AlignItems:     core.AlignCenter,
+				Gap:            4,
+			},
+			Children: []core.Node{
+				core.Icon{
+					SVG:   lucide.Thermometer(),
+					Style: core.Style{Width: core.Pt(13), Height: core.Pt(13), Color: accent},
+				},
+				core.Text{
+					Content: msgs.Room(),
+					Style:   core.Style{FontSize: 12, Color: inkMuted},
+				},
+				core.Text{
+					Content: current,
+					Style:   core.Style{FontSize: 12, FontWeight: core.FontWeightBold, Color: ink},
+				},
+			},
+		}
+	})
+	power := a.climatePowerButton(cx)
+	return a.titledHeader(cx, title, subtitle, power)
 }
 
-// powerButton turns the air conditioner on or off, glowing in its mode's
-// color while it is on.
-func (a *application) powerButton(c *ui.Context) {
-	cl := a.climate
-	tint := accent
-	if cl.On() {
-		tint = modeColor(cl.Mode)
-	}
-	if powerButton(c, locales.Power(), lucide.Power, cl.On(), !cl.Available(), tint, 1).Clicked() {
-		a.togglePower()
-	}
+func (a *application) climatePowerButton(cx *core.Scope) core.Node {
+	return powerButton(
+		func() string { return locales.Power(cx) },
+		lucide.Power,
+		func() bool { a.trackState(); return a.climate.On() },
+		func() bool { a.trackState(); return !a.climate.Available() },
+		func() core.Color {
+			a.trackState()
+			if a.climate.On() {
+				return modeColor(a.climate.Mode)
+			}
+			return accent
+		},
+		func() float32 { return 1 },
+		func() { a.togglePower() },
+	)
 }
 
-// unitView draws the indoor unit and the air it blows. A click on it turns
-// the air conditioner on or off, as its power button does.
-func (a *application) unitView(c *ui.Context) {
-	cl := a.climate
-	on := cl.On()
-	color := modeColor(cl.Mode)
-	target := formatTemp(cl.Target)
-	if !cl.HasTarget {
-		target = "--"
-	}
-	box := ui.Box(c).FillWidth().Height(142)
-	if cl.Available() {
-		box.OnClick(a.togglePower)
-	}
-	level := float32(0)
-	if on {
-		level = 1
-	}
-	level = box.Animate("air", level, 600*time.Millisecond)
-	// The faster the fan, the faster the air moves.
-	period := 2.2
-	switch cl.FanMode {
-	case "medium", "middle", "mid":
-		period = 1.6
-	case "high", "strong", "turbo":
-		period = 1.1
-	case "quiet", "silent", "low":
-		period = 2.6
-	}
-	swing := cl.SwingMode != "" && cl.SwingMode != "off"
-	still := c.Preferences().ReduceMotion
-	box.Draw(func(p *ui.Painter, r ui.Rect) {
-		uw, uh := float32(128), float32(40)
-		u := ui.Rect{X: r.X + (r.W-uw)/2, Y: r.Y, W: uw, H: uh}
-		now := float64(p.Now().UnixMilli()) / 1000
-		if level > 0 {
-			drawAir(p, u, r, color, level, now, period, swing, still)
-			if !still {
-				p.AnimationFrame()
+// unitView draws the indoor AC unit and animated airflow streams on core.Canvas.
+func (a *application) unitView(cx *core.Scope) core.Node {
+	phase := core.NewSignal(cx, 0.0)
+	airLevel := core.NewSignal(cx, func() float32 {
+		if a.climate.On() {
+			return 1
+		}
+		return 0
+	}())
+
+	// Animate air fade-in/out and continuous airflow dashes when active.
+	cx.Effect(func() {
+		a.trackState()
+		on := a.climate.On()
+		still := cx.Env().ReduceMotion()
+		target := float32(0)
+		if on {
+			target = 1
+		}
+		if still {
+			airLevel.Set(target)
+			return
+		}
+		startLevel := airLevel.GetUntracked()
+		if startLevel != target {
+			stopFade := cx.Animate(600*time.Millisecond, core.EaseOut, func(p float64) {
+				airLevel.Set(startLevel + (target-startLevel)*float32(p))
+			})
+			cx.Cleanup(stopFade)
+		}
+		if !on && startLevel == 0 {
+			return
+		}
+		var stop func()
+		var tick func(at time.Time)
+		tick = func(at time.Time) {
+			phase.Set(float64(at.UnixNano()) / 1e9)
+			if airLevel.GetUntracked() > 0 || a.climate.On() {
+				stop = cx.RequestAnimationFrame(tick)
 			}
 		}
-		// The unit: a white body, its display and the vent.
-		p.Shadow(u, 12, 0, 8, 20, 0, ui.RGBA(0, 0, 0, 0.35))
-		p.FillGradient(u, ui.LinearGradient{From: ui.RGB(252, 253, 255), To: ui.RGB(214, 221, 236), Angle: 180}, 12)
-		p.Fill(ui.Rect{X: u.X + 10, Y: u.Y + u.H - 9, W: u.W - 20, H: 3.5}, ui.RGB(132, 138, 152), 1.75)
-		display := color.Alpha(0.35 + 0.65*level)
-		label := ui.Span{Text: target, Size: 10, Weight: 600, Color: display}
-		w, h := p.MeasureText(0, label)
-		p.RichText(u.X+u.W-24-w, u.Y+9, 0, label)
-		p.Fill(ui.Rect{X: u.X + u.W - 18, Y: u.Y + 9 + h/2 - 2, W: 4, H: 4}, display, 2)
+		stop = cx.RequestAnimationFrame(tick)
+		cx.Cleanup(func() {
+			if stop != nil {
+				stop()
+			}
+		})
 	})
+
+	return core.View{
+		Style: core.Style{
+			Width:  core.Pct(100),
+			Height: core.Pt(142),
+		},
+		OnPress: func(core.PressEvent) {
+			if a.climate.Available() {
+				a.togglePower()
+			}
+		},
+		Children: []core.Node{
+			core.Canvas{
+				TestID: "climate-unit-scene",
+				Style:  core.Style{Width: core.Pct(100), Height: core.Pct(100)},
+				Draw: func(d *core.Drawing, sz core.Size) {
+					a.trackState()
+					cl := a.climate
+					level := airLevel.Get()
+					now := phase.Get()
+					still := cx.Env().ReduceMotion()
+					col := modeColor(cl.Mode)
+					target := formatTemp(cl.Target)
+					if !cl.HasTarget {
+						target = "--"
+					}
+					period := 2.2
+					switch cl.FanMode {
+					case "medium", "middle", "mid":
+						period = 1.6
+					case "high", "strong", "turbo":
+						period = 1.1
+					case "quiet", "silent", "low":
+						period = 2.6
+					}
+					swing := cl.SwingMode != "" && cl.SwingMode != "off"
+					w, h := float32(sz.Width), float32(sz.Height)
+					uw, uh := float32(128), float32(40)
+					ux, uy := (w-uw)/2, float32(0)
+
+					// Soft glow behind the unit.
+					d.Save()
+					d.SetShadow(withAlpha(accent, 0.16), 0, 6, 36)
+					d.SetFillColor(withAlpha(accent, 0.08))
+					d.BeginPath()
+					d.RoundRect(w/2-65, 6, 130, 28, 14)
+					d.Fill()
+					d.Restore()
+
+					if level > 0 {
+						drawAir(d, ux, uy, uw, uh, w, h, col, level, now, period, swing, still)
+					}
+
+					// White body with shadow.
+					d.Save()
+					d.SetShadow(rgba(0, 0, 0, 0.35), 0, 8, 20)
+					d.SetFillGradient(core.CanvasLinear(ux, uy, ux, uy+uh,
+						core.GradientStop{Offset: 0, Color: bodyTop},
+						core.GradientStop{Offset: 1, Color: bodyBottom},
+					))
+					d.BeginPath()
+					d.RoundRect(ux, uy, uw, uh, 12)
+					d.Fill()
+					d.Restore()
+
+					// Vent slot.
+					d.SetFillColor(bodyEdge)
+					d.BeginPath()
+					d.RoundRect(ux+10, uy+uh-9, uw-20, 3.5, 1.75)
+					d.Fill()
+
+					// Display readout and status dot.
+					display := withAlpha(col, 0.35+0.65*level)
+					font := core.Font{Size: 10, Weight: core.FontWeightSemibold}
+					d.SetFillColor(display)
+					d.SetTextAlign(core.TextAlignRight)
+					d.SetTextBaseline(core.BaselineMiddle)
+					d.FillText(target, ux+uw-24, uy+15, font)
+					d.BeginPath()
+					d.RoundRect(ux+uw-18, uy+13, 4, 4, 2)
+					d.Fill()
+				},
+			},
+		},
+	}
 }
 
-// drawAir draws streams of air fanning out below the unit u, with dashes
-// flowing along them.
-func drawAir(p *ui.Painter, u, r ui.Rect, color ui.Color, level float32, now, period float64, swing, still bool) {
+func drawAir(d *core.Drawing, ux, uy, uw, uh, rw, rh float32, col core.Color, level float32, now, period float64, swing, still bool) {
 	const streams = 11
-	top := u.Y + u.H + 2
-	bottom := r.Y + r.H - 4
+	top := uy + uh + 2
+	bottom := rh - 4
 	sway := float32(0)
 	if swing && !still {
 		sway = float32(math.Sin(now*2*math.Pi/5)) * 26
 	}
+	d.SetLineCap(core.CapRound)
 	for i := range streams {
-		f := float32(i)/(streams-1)*2 - 1 // -1 … 1 across the vent
-		x0 := u.X + u.W/2 + f*(u.W/2-14)
-		x1 := r.X + r.W/2 + f*r.W*0.44 + sway*(1-0.4*abs32(f))
-		var path ui.Path
-		path.MoveTo(x0, top).CubeTo(x0+f*6, top+30, x1-f*12+sway*0.3, bottom-60, x1, bottom)
+		f := float32(i)/(streams-1)*2 - 1
+		x0 := ux + uw/2 + f*(uw/2-14)
+		x1 := rw/2 + f*rw*0.44 + sway*(1-0.4*abs32(f))
+		var p core.Path
+		p.MoveTo(x0, top).CubicTo(x0+f*6, top+30, x1-f*12+sway*0.3, bottom-60, x1, bottom)
 		fade := 0.18 + 0.12*(1-abs32(f))
-		p.StrokePathGradient(&path, 1.2, ui.LinearGradient{From: color.Alpha(fade * level), To: color.Alpha(0), Angle: 180})
+		d.SetLineWidth(1.2)
+		d.SetStrokeGradient(core.CanvasLinear(0, top, 0, bottom,
+			core.GradientStop{Offset: 0, Color: withAlpha(col, fade*level)},
+			core.GradientStop{Offset: 1, Color: withAlpha(col, 0)},
+		))
+		d.StrokePath(&p)
 		if still {
 			continue
 		}
-		// Two dashes per stream, offset so the streams do not move in step.
 		for k := range 2 {
 			t := float32(math.Mod(now/period+float64(i)*0.137+float64(k)*0.5, 1))
-			dash := path
+			dash := p.Trim(t, min(1, t+0.07))
 			alpha := level * (1 - t) * 0.9
-			p.StrokePath(dash.Trim(t, min(1, t+0.07)), 1.6, ink.Mix(color, 0.35).Alpha(alpha))
+			d.SetLineWidth(1.6)
+			d.SetStrokeColor(withAlpha(mixColor(ink, col, 0.35), alpha))
+			d.StrokePath(dash)
 		}
 	}
 }
@@ -352,72 +493,137 @@ func abs32(v float32) float32 {
 	return v
 }
 
-// temperatureRow shows the target temperature in the middle, and Eco Mode
-// below it, which a click switches.
-func (a *application) temperatureRow(c *ui.Context) {
-	cl := a.climate
-	value := "--"
-	if cl.HasTarget {
-		value = formatTemp(cl.Target)
+func (a *application) temperatureRow(cx *core.Scope) core.Node {
+	return core.View{
+		Style: core.Style{
+			Width:      core.Pct(100),
+			AlignItems: core.AlignCenter,
+			Margin:     core.Edges{Bottom: 14},
+		},
+		Children: []core.Node{
+			bigNumber(
+				func() string {
+					a.trackState()
+					if !a.climate.HasTarget {
+						return "--"
+					}
+					return formatTemp(a.climate.Target)
+				},
+				func() string { a.trackState(); return a.unit },
+				func() core.Color { return accent },
+			),
+			core.View{
+				Style: core.Style{Margin: core.Edges{Top: -6}},
+				Children: []core.Node{
+					toggleChip(
+						lucide.Leaf,
+						func() string { return locales.Eco(cx) },
+						func() bool { a.trackState(); return a.climate.Preset == "eco" },
+						func() bool { a.trackState(); return !a.climate.HasPreset("eco") || !a.climate.Available() },
+						func() core.Color { return green },
+						func() { a.togglePreset("eco") },
+					),
+				},
+			},
+		},
 	}
-	ui.Column(c).FillWidth().AlignItems(ui.Center).Margin(0, 0, 14, 0).Children(func() {
-		bigNumber(c, value, a.unit, accent)
-		if toggleChip(c, lucide.Leaf, locales.Eco(), cl.Preset == "eco", !cl.HasPreset("eco") || !cl.Available(), green).Margin(-6, 0, 0, 0).Clicked() {
-			a.togglePreset("eco")
-		}
+}
+
+func (a *application) climateSliderRow(cx *core.Scope) core.Node {
+	return sliderRow(cx, sliderOpts{
+		Value:    func() float64 { a.trackState(); return a.climate.Target },
+		Min:      func() float64 { a.trackState(); return a.climate.Min },
+		Max:      func() float64 { a.trackState(); return a.climate.Max },
+		Step:     func() float64 { a.trackState(); return a.climate.Step },
+		Label:    func() string { return locales.Target(cx) },
+		Lower:    func() string { return locales.Lower(cx) },
+		Raise:    func() string { return locales.Raise(cx) },
+		Color:    func() core.Color { a.trackState(); return modeColor(a.climate.Mode) },
+		Disabled: func() bool { a.trackState(); return !a.climate.Available() },
+		Bound:    func(t float64) string { return formatTemp(t) + "°" },
+		Set:      a.setTarget,
 	})
 }
 
-func (a *application) sliderRow(c *ui.Context) {
-	cl := a.climate
-	sliderRow(c, slider{
-		Value: cl.Target, Min: cl.Min, Max: cl.Max, Step: cl.Step,
-		Label: locales.Target(), Lower: locales.Lower(), Raise: locales.Raise(),
-		Color: modeColor(cl.Mode), Disabled: !cl.Available(),
-		Bound: func(t float64) string { return formatTemp(t) + "°" },
-		Set:   a.setTarget,
-	})
-}
-
-// tiles are the four controls along the bottom.
-func (a *application) tiles(c *ui.Context) {
-	cl := a.climate
-	off := !cl.Available()
-	tileRows(c, 4, func(i int) {
+func (a *application) climateTiles(cx *core.Scope) core.Node {
+	return tileRows(4, func(i int) core.Node {
 		switch i {
 		case 0:
-			menuTile(c, modeIcon(cl.Mode), accent, locales.Mode(), optionText("mode", cl.Mode), "mode", cl.Mode, cl.ActiveModes(), off, a.setMode)
+			return menuTile(
+				cx,
+				func() *core.SVG { a.trackState(); return modeIcon(a.climate.Mode)() },
+				func() core.Color { return accent },
+				func() string { return locales.Mode(cx) },
+				func() string { a.trackState(); return optionText(locales.For(cx), "mode", a.climate.Mode) },
+				"mode",
+				func() string { a.trackState(); return a.climate.Mode },
+				func() []string { a.trackState(); return a.climate.ActiveModes() },
+				func() bool { a.trackState(); return !a.climate.Available() },
+				core.AlignStart,
+				a.setMode,
+			)
 		case 1:
-			menuTile(c, lucide.Fan, accent, locales.FanSpeed(), optionText("fan", cl.FanMode), "fan", cl.FanMode, cl.FanModes, off, a.setFan)
+			return menuTile(
+				cx,
+				lucide.Fan,
+				func() core.Color { return accent },
+				func() string { return locales.FanSpeed(cx) },
+				func() string { a.trackState(); return optionText(locales.For(cx), "fan", a.climate.FanMode) },
+				"fan",
+				func() string { a.trackState(); return a.climate.FanMode },
+				func() []string { a.trackState(); return a.climate.FanModes },
+				func() bool { a.trackState(); return !a.climate.Available() },
+				core.AlignStart,
+				a.setFan,
+			)
 		case 2:
-			a.sleepTile(c, cl)
-		case 3:
-			menuTile(c, lucide.Wind, accent, locales.Airflow(), optionText("swing", cl.SwingMode), "swing", cl.SwingMode, cl.SwingModes, off, a.setSwing)
+			return a.sleepTile(cx)
+		default:
+			return menuTile(
+				cx,
+				lucide.Wind,
+				func() core.Color { return accent },
+				func() string { return locales.Airflow(cx) },
+				func() string { a.trackState(); return optionText(locales.For(cx), "swing", a.climate.SwingMode) },
+				"swing",
+				func() string { a.trackState(); return a.climate.SwingMode },
+				func() []string { a.trackState(); return a.climate.SwingModes },
+				func() bool { a.trackState(); return !a.climate.Available() },
+				core.AlignEnd,
+				a.setSwing,
+			)
 		}
 	})
 }
 
-func (a *application) sleepTile(c *ui.Context, cl ha.Climate) {
-	on := cl.Preset == "sleep"
-	value := locales.Off()
-	if on {
-		value = locales.On()
+func (a *application) sleepTile(cx *core.Scope) core.Node {
+	on := func() bool { a.trackState(); return a.climate.Preset == "sleep" }
+	disabled := func() bool { a.trackState(); return !a.climate.HasPreset("sleep") || !a.climate.Available() }
+	valText := func() string {
+		if on() {
+			return locales.On(cx)
+		}
+		return locales.Off(cx)
 	}
-	t := tileBase(c, locales.Sleep()+": "+value, !cl.HasPreset("sleep") || !cl.Available()).Checked(on)
-	t.Children(func() {
-		ui.Row(c).FillWidth().Children(func() {
-			color := inkMuted
-			if on {
-				color = accent
-			}
-			tileIcon(c, lucide.Moon, color)
-			ui.Spacer(c)
-			tileDot(c, on, accent)
-		})
-		ui.Spacer(c)
-		tileText(c, locales.Sleep(), value)
-	})
-	if t.Clicked() {
-		a.togglePreset("sleep")
-	}
+	return tileBase(
+		func() string { return locales.Sleep(cx) + ": " + valText() },
+		disabled,
+		on,
+		func() { a.togglePreset("sleep") },
+		core.View{
+			Style: core.Style{Width: core.Pct(100), Direction: core.Row, AlignItems: core.AlignStart},
+			Children: []core.Node{
+				tileIcon(lucide.Moon, func() core.Color {
+					if on() {
+						return accent
+					}
+					return inkMuted
+				}),
+				core.View{Style: core.Style{FlexGrow: 1}},
+				tileDot(on, func() core.Color { return accent }),
+			},
+		},
+		core.View{Style: core.Style{FlexGrow: 1}},
+		tileText(func() string { return locales.Sleep(cx) }, valText),
+	)
 }

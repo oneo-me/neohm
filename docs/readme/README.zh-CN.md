@@ -1,12 +1,12 @@
 <p align="center">
-  <img src="source/icons/AppIcon.png" alt="NeoHM" width="128">
+  <img src="../../source/icons/AppIcon.png" alt="NeoHM" width="128">
 </p>
 
 <h1 align="center">NeoHM</h1>
 
 <p align="center">
-  <strong>简体中文</strong> |
-  <a href="README.md">English</a>
+  <a href="../../README.md">English</a> |
+  <strong>简体中文</strong>
 </p>
 
 <p align="center">
@@ -17,15 +17,11 @@
 </p>
 
 <p align="center">
-  <a href="https://awesomemygo.dev/apps/neohm"><img alt="Listed on Awesome MyGo" src="https://awesomemygo.dev/badge.svg"></a>
+  NeoHM 是 macOS 上的菜单栏应用，也是 Windows 和 Linux 上的托盘应用，用来控制 Home Assistant 中的设备，并为空调提供完整的控制界面。它用 Go 编写，基于 <a href="https://nsgo.dev">NSGo</a> 构建。
 </p>
 
 <p align="center">
-  NeoHM 是 macOS 上的菜单栏应用，也是 Windows 和 Linux 上的托盘应用，用来控制 Home Assistant 中的设备，并为空调提供完整的控制界面。它用 Go 编写，基于 <a href="https://github.com/egoist/mygo">MyGo</a> 和 <a href="https://github.com/oneo-me/onevra">Onevra</a>。
-</p>
-
-<p align="center">
-  <img src="docs/screenshots/home.jpg" alt="NeoHM 按房间显示设备">
+  <img src="../screenshots/home.jpg" alt="NeoHM 按房间显示设备">
 </p>
 
 ## 功能
@@ -46,8 +42,8 @@ NeoHM 需要一个这台电脑能访问到的 Home Assistant。从 [Releases](ht
   xattr -dr com.apple.quarantine /Applications/NeoHM.app
   ```
 
-- **Windows**：运行 `NeoHM.Setup.<版本>.amd64.exe`，ARM 设备请用 `arm64` 版本。NeoHM 没有签名，SmartScreen 会在首次启动前警告：点击**更多信息**，再点击**仍要运行**。
-- **Linux**：用下面的命令为当前用户安装。托盘图标需要 `libayatana-appindicator3`，脚本会列出缺少的其他库。`.deb` 软件包则为所有用户安装，但不会自行更新。
+- **Windows**：运行 `-windows-x64-setup.exe` 安装程序，ARM 设备请用 `-windows-arm64-setup.exe`。NeoHM 没有签名，SmartScreen 会在首次启动前警告：点击**更多信息**，再点击**仍要运行**。
+- **Linux**：用下面的命令为当前用户安装。Releases 页面也提供 `.deb`、`.pkg.tar.gz` 和 `.AppImage` 软件包；系统软件包不会自行更新。
 
   ```sh
   curl -fsSL https://github.com/oneo-me/neohm/releases/latest/download/install.sh | sh
@@ -74,23 +70,27 @@ NeoHM 只在少数几类设备上试用过，因此测试你的设备是最有�
 
 ## 开发
 
-Go 模块和 MyGo 打包配置都在 `source/` 中，构建需要 Go 1.27 或更高版本。请在该目录下运行 Go 和 MyGo 命令：
+Go 模块和 NSGo 打包配置（`source/nsgo.yaml`）都在 `source/` 中，构建需要 Go 1.27 或更高版本。请在该目录下运行 Go 和 NSGo 命令：
 
 ```sh
 cd source
-go tool mygo dev      # 运行，带热重载
-go test ./...         # 无界面测试，不会打开窗口
-go tool mygo build    # 在 ../dist 生成本系统的应用和安装包
+go tool nsgo dev                  # run with live reload
+go tool nsgo check                # validate config, catalogs and targets
+go test ./...                     # headless tests; never opens a window
+go tool nsgo test -target macos   # native macOS UI tests
+go tool nsgo i18n                 # regenerate locales/catalog_gen.go from locales/*.yaml
+go tool nsgo build                # this system's app and installer in ../dist
 ```
 
 ### 发布
 
-推送 `v<版本>` 标签后，GitHub Actions 会构建 macOS、Windows 和 Linux 版应用，并连同更新一起发布为 Release，说明取自 [CHANGELOG.md](CHANGELOG.md) 中该版本的小节：
+推送 `v<版本>` 标签后，GitHub Actions 会构建 macOS、Windows 和 Linux 版应用，并连同更新一起发布为 Release，说明取自 [CHANGELOG.md](../../CHANGELOG.md)：
 
-1. 修改 `source/mygo.json` 中的 `version`，并把更新日志中的 `[Unreleased]` 改为 `[<版本>] - <日期>`。
-2. 提交后执行 `git tag v<版本>` 和 `git push origin v<版本>`。
+1. 修改 `source/nsgo.yaml` 中的 `version`。
+2. 从 `changelog.d/` 重写 [CHANGELOG.md](../../CHANGELOG.md) 为 `## [<版本>] - <日期>`，并删除已收录的片段文件。
+3. 提交后执行 `git tag v<版本>` 和 `git push origin v<版本>`。
 
-工作流用 `MYGO_UPDATER_PRIVATE_KEY` 密钥签名更新，它的公钥就是 `mygo.json` 中的 `updates.publicKey`。已安装的应用只接受用这把密钥签名的更新，请在仓库之外保留一份副本。
+工作流用 `NSGO_UPDATES_KEY` 密钥签名更新，它的公钥就是 `source/nsgo.yaml` 中的 `updates.key`。已安装的应用只接受用这把密钥签名的更新，请在仓库之外保留一份副本。
 
 ### 官网
 
@@ -98,15 +98,15 @@ go tool mygo build    # 在 ../dist 生成本系统的应用和安装包
 
 ```sh
 cd website
-bun install       # 首次安装依赖
-bun run dev       # 本地预览
-bun run build     # 生成 dist 静态站点
+bun install       # once
+bun run dev       # local preview
+bun run build     # static site in dist
 ```
 
 推送到 `main` 且改动 `website/` 时，会通过 Actions 发布到 GitHub Pages。首次使用前，请在 Settings → Pages 中将 Source 设为 **GitHub Actions**。
 
-代码布局见 [ARCHITECTURE.md](ARCHITECTURE.md)，协作规则见 [AGENTS.md](AGENTS.md)。
+代码布局见 [ARCHITECTURE.md](../../ARCHITECTURE.md)，协作规则见 [AGENTS.md](../../AGENTS.md)。
 
 ## 许可证
 
-采用 [MIT](LICENSE) 协议 © 2026 ONEO。
+采用 [MIT](../../LICENSE) 协议 © 2026 ONEO。

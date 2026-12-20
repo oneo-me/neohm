@@ -4,39 +4,34 @@ import (
 	"math"
 	"strconv"
 
-	"github.com/egoist/mygo/ui"
+	"github.com/nsgo-dev/nsgo/core"
+	"github.com/nsgo-dev/nsgo/icons/lucide"
 	"github.com/oneo-me/neohm/source/internal/ha"
 	"github.com/oneo-me/neohm/source/locales"
-	"github.com/oneo-me/onevra/source/icons/lucide"
 )
 
 // tileView is how a tile, and the page it opens, show its device.
 type tileView struct {
-	icon func() *ui.SVG
-	// color tints the icon, and the tile while lit: on, open or at work.
-	// A neutral device, one never on or off as a camera, keeps its icon
-	// in color instead.
-	color   ui.Color
+	icon    func() *core.SVG
+	color   core.Color
 	lit     bool
 	neutral bool
-	// status is the main state, as "On · 80%".
-	status string
+	status  string
 }
 
-// tileView shows entity s, as held, of tile t.
-func (a *application) tileView(t ha.Tile, s ha.State) tileView {
-	v := tileView{icon: lucide.CircleDot, color: accent, lit: s.Active(), status: stateText(s)}
+func (a *application) tileView(msgs locales.Messages, t ha.Tile, s ha.State) tileView {
+	v := tileView{icon: lucide.CircleDot, color: accent, lit: s.Active(), status: stateText(msgs, s)}
 	switch s.Domain() {
 	case "climate":
-		return a.climateTile(s)
+		return a.climateTile(msgs, s)
 	case "sensor", "binary_sensor":
-		return a.sensorTile(t, s)
+		return a.sensorTile(msgs, t, s)
 	case "light":
 		v.icon, v.color = lucide.Lightbulb, amber
 		if c, ok := lightColor(s); ok {
 			v.color = c
 		}
-		v.status = withDetail(s, percent(s, "brightness", 255))
+		v.status = withDetail(msgs, s, percent(s, "brightness", 255))
 	case "switch":
 		v.icon, v.color = lucide.Power, green
 		if s.Str("device_class") == "outlet" {
@@ -44,27 +39,27 @@ func (a *application) tileView(t ha.Tile, s ha.State) tileView {
 		}
 	case "fan":
 		v.icon, v.color = lucide.Fan, cyan
-		v.status = withDetail(s, percent(s, "percentage", 100))
+		v.status = withDetail(msgs, s, percent(s, "percentage", 100))
 	case "humidifier":
 		v.icon = lucide.Droplets
-		v.status = withDetail(s, percent(s, "humidity", 100))
+		v.status = withDetail(msgs, s, percent(s, "humidity", 100))
 	case "water_heater":
 		v.icon, v.color = lucide.ShowerHead, orange
 		if s.Available() && s.State != "unknown" {
-			v.status = optionText("water", s.State)
+			v.status = optionText(msgs, "water", s.State)
 			if target, ok := s.Num("temperature"); ok && s.Active() {
 				v.status += " · " + formatTemp(target) + "°"
 			}
 		}
 	case "cover":
 		v.icon, v.color = coverIcon(s), lavender
-		v.status = withDetail(s, position(s))
+		v.status = withDetail(msgs, s, position(s))
 	case "valve":
 		v.icon = lucide.Faucet
 		if s.Str("device_class") == "gas" {
 			v.icon, v.color = lucide.Flame, orange
 		}
-		v.status = withDetail(s, position(s))
+		v.status = withDetail(msgs, s, position(s))
 	case "lock":
 		v.icon, v.color = lucide.LockOpen, orange
 		switch s.State {
@@ -82,7 +77,7 @@ func (a *application) tileView(t ha.Tile, s ha.State) tileView {
 			v.icon = lucide.Radio
 		}
 		if s.State == "playing" || s.State == "paused" {
-			v.status = withDetail(s, s.Str("media_title"))
+			v.status = withDetail(msgs, s, s.Str("media_title"))
 		}
 	case "vacuum":
 		v.icon, v.color = lucide.RobotVacuum, teal
@@ -110,37 +105,33 @@ func (a *application) tileView(t ha.Tile, s ha.State) tileView {
 	case "button":
 		v.icon, v.lit, v.neutral = lucide.CircleDot, false, true
 		if s.Available() {
-			v.status = message("action_press")
+			v.status = msgs.DeviceAction("press")
 		}
 	}
 	return v
 }
 
-// climateTile shows an air conditioner as its controls do, local changes
-// included.
-func (a *application) climateTile(s ha.State) tileView {
+func (a *application) climateTile(msgs locales.Messages, s ha.State) tileView {
 	cl := a.shown(ha.ParseClimate(s))
 	v := tileView{icon: lucide.AirVent, color: modeColor(cl.Mode), lit: cl.On()}
 	switch {
 	case !cl.Available():
-		v.status = locales.Unavailable()
+		v.status = msgs.Unavailable()
 	case cl.On():
-		v.icon, v.status = modeIcon(cl.Mode), optionText("mode", cl.Mode)
+		v.icon, v.status = modeIcon(cl.Mode), optionText(msgs, "mode", cl.Mode)
 		if cl.HasTarget {
 			v.status += " · " + formatTemp(cl.Target) + "°"
 		}
 	default:
-		v.status = message("state_off")
+		v.status = msgs.EntityState("off")
 	}
 	return v
 }
 
-// sensorTile shows what a device that only measures reads: its most telling
-// reading and the next one. A door left open or motion lights it.
-func (a *application) sensorTile(t ha.Tile, s ha.State) tileView {
-	v := tileView{neutral: true, status: a.readingText(s)}
+func (a *application) sensorTile(msgs locales.Messages, t ha.Tile, s ha.State) tileView {
+	v := tileView{neutral: true, status: a.readingText(msgs, s)}
 	if len(t.Readings) > 0 {
-		v.status += " · " + a.readingText(t.Readings[0])
+		v.status += " · " + a.readingText(msgs, t.Readings[0])
 	}
 	class := s.Str("device_class")
 	if s.Domain() == "binary_sensor" {
@@ -171,7 +162,7 @@ func (a *application) sensorTile(t ha.Tile, s ha.State) tileView {
 	return v
 }
 
-func binaryIcon(s ha.State) func() *ui.SVG {
+func binaryIcon(s ha.State) func() *core.SVG {
 	on := s.State == "on"
 	switch s.Str("device_class") {
 	case "door", "opening":
@@ -218,7 +209,7 @@ func binaryIcon(s ha.State) func() *ui.SVG {
 	return lucide.Activity
 }
 
-func coverIcon(s ha.State) func() *ui.SVG {
+func coverIcon(s ha.State) func() *core.SVG {
 	switch s.Str("device_class") {
 	case "garage":
 		return lucide.Warehouse
@@ -233,28 +224,29 @@ func coverIcon(s ha.State) func() *ui.SVG {
 	return lucide.Blinds
 }
 
-// binaryText names, per device class, what a binary sensor's off and on
-// mean; others say Off and On.
-var binaryText = map[string][2]string{
-	"door": {"state_closed", "state_open"}, "garage_door": {"state_closed", "state_open"},
-	"window": {"state_closed", "state_open"}, "opening": {"state_closed", "state_open"},
-	"lock":   {"state_locked", "state_unlocked"},
-	"motion": {"sensor_clear", "sensor_detected"}, "occupancy": {"sensor_clear", "sensor_detected"},
-	"presence": {"sensor_clear", "sensor_detected"}, "vibration": {"sensor_clear", "sensor_detected"},
-	"sound": {"sensor_clear", "sensor_detected"}, "smoke": {"sensor_clear", "sensor_detected"},
-	"gas": {"sensor_clear", "sensor_detected"}, "carbon_monoxide": {"sensor_clear", "sensor_detected"},
-	"moisture": {"sensor_dry", "sensor_wet"},
-	"safety":   {"sensor_safe", "sensor_unsafe"},
-	"heat":     {"sensor_normal", "sensor_hot"}, "cold": {"sensor_normal", "sensor_cold"},
-	"light":  {"sensor_dark", "sensor_light"},
-	"plug":   {"sensor_unplugged", "sensor_plugged"},
-	"moving": {"sensor_still", "sensor_moving"}, "running": {"sensor_stopped", "sensor_running"},
+type binaryPair struct {
+	sensor  bool
+	off, on string
 }
 
-// readingText is what sensor s reads: a binary sensor's state as its device
-// class names it, else the value with its unit.
-func (a *application) readingText(s ha.State) string {
-	value, unit := a.readingParts(s)
+var binaryText = map[string]binaryPair{
+	"door": {off: "closed", on: "open"}, "garage_door": {off: "closed", on: "open"},
+	"window": {off: "closed", on: "open"}, "opening": {off: "closed", on: "open"},
+	"lock":   {off: "locked", on: "unlocked"},
+	"motion": {sensor: true, off: "clear", on: "detected"}, "occupancy": {sensor: true, off: "clear", on: "detected"},
+	"presence": {sensor: true, off: "clear", on: "detected"}, "vibration": {sensor: true, off: "clear", on: "detected"},
+	"sound": {sensor: true, off: "clear", on: "detected"}, "smoke": {sensor: true, off: "clear", on: "detected"},
+	"gas": {sensor: true, off: "clear", on: "detected"}, "carbon_monoxide": {sensor: true, off: "clear", on: "detected"},
+	"moisture": {sensor: true, off: "dry", on: "wet"},
+	"safety":   {sensor: true, off: "safe", on: "unsafe"},
+	"heat":     {sensor: true, off: "normal", on: "hot"}, "cold": {sensor: true, off: "normal", on: "cold"},
+	"light":  {sensor: true, off: "dark", on: "light"},
+	"plug":   {sensor: true, off: "unplugged", on: "plugged"},
+	"moving": {sensor: true, off: "still", on: "moving"}, "running": {sensor: true, off: "stopped", on: "running"},
+}
+
+func (a *application) readingText(msgs locales.Messages, s ha.State) string {
+	value, unit := a.readingParts(msgs, s)
 	switch unit {
 	case "":
 		return value
@@ -264,23 +256,31 @@ func (a *application) readingText(s ha.State) string {
 	return value + " " + unit
 }
 
-// readingParts is what sensor s reads, as readingText says it, and the unit
-// apart, its value rounded as Home Assistant says.
-func (a *application) readingParts(s ha.State) (value, unit string) {
+func (a *application) readingParts(msgs locales.Messages, s ha.State) (value, unit string) {
 	switch {
 	case !s.Available():
-		return locales.Unavailable(), ""
+		return msgs.Unavailable(), ""
 	case s.State == "unknown":
 		return "—", ""
 	case s.Domain() == "binary_sensor":
-		keys, ok := binaryText[s.Str("device_class")]
+		pair, ok := binaryText[s.Str("device_class")]
 		if !ok {
-			keys = [2]string{"state_off", "state_on"}
+			pair = binaryPair{off: "off", on: "on"}
 		}
+		key := pair.off
 		if s.State == "on" {
-			return message(keys[1]), ""
+			key = pair.on
 		}
-		return message(keys[0]), ""
+		if pair.sensor {
+			if t := msgs.SensorState(key); t != "" {
+				return t, ""
+			}
+			return key, ""
+		}
+		if t := msgs.EntityState(key); t != "" {
+			return t, ""
+		}
+		return key, ""
 	}
 	value = s.State
 	if f, err := strconv.ParseFloat(value, 64); err == nil {
@@ -293,25 +293,20 @@ func (a *application) readingParts(s ha.State) (value, unit string) {
 	return value, s.Str("unit_of_measurement")
 }
 
-// stateText names the state of entity s, as "Open", in the app's language;
-// states it has no message for show as they are.
-func stateText(s ha.State) string {
+func stateText(msgs locales.Messages, s ha.State) string {
 	if !s.Available() {
-		return locales.Unavailable()
+		return msgs.Unavailable()
 	}
-	return optionText("state", s.State)
+	return optionText(msgs, "state", s.State)
 }
 
-// withDetail is the state of s followed by detail, as "On · 80%", while it
-// is active and there is a detail.
-func withDetail(s ha.State, detail string) string {
+func withDetail(msgs locales.Messages, s ha.State, detail string) string {
 	if detail == "" || !s.Active() {
-		return stateText(s)
+		return stateText(msgs, s)
 	}
-	return stateText(s) + " · " + detail
+	return stateText(msgs, s) + " · " + detail
 }
 
-// percent is attribute k, out of full, as a percentage.
 func percent(s ha.State, k string, full float64) string {
 	v, ok := s.Num(k)
 	if !ok || full <= 0 {
@@ -320,7 +315,6 @@ func percent(s ha.State, k string, full float64) string {
 	return strconv.Itoa(int(math.Round(v/full*100))) + "%"
 }
 
-// position is how far a cover or valve is open, unless all the way.
 func position(s ha.State) string {
 	if v, ok := s.Num("current_position"); ok && v > 0 && v < 100 {
 		return strconv.Itoa(int(v)) + "%"
@@ -328,37 +322,36 @@ func position(s ha.State) string {
 	return ""
 }
 
-// lightColor is the color a light shines in, if it says, lightened to show
-// on the panel.
-func lightColor(s ha.State) (ui.Color, bool) {
-	rgb, _ := s.Attributes["rgb_color"].([]any)
-	if len(rgb) != 3 {
-		return ui.Color{}, false
+func lightColor(s ha.State) (core.Color, bool) {
+	rgbVals, _ := s.Attributes["rgb_color"].([]any)
+	if len(rgbVals) != 3 {
+		return 0, false
 	}
 	var c [3]float64
 	top := 0.0
-	for i, v := range rgb {
+	for i, v := range rgbVals {
 		f, ok := v.(float64)
 		if !ok {
-			return ui.Color{}, false
+			return 0, false
 		}
 		c[i], top = f, max(top, f)
 	}
 	if top <= 0 {
-		return ui.Color{}, false
+		return 0, false
 	}
 	k := 255 / top
-	return ui.RGB(uint8(c[0]*k), uint8(c[1]*k), uint8(c[2]*k)).Mix(ui.RGB(255, 255, 255), 0.35), true
+	return mixColor(rgb(uint8(c[0]*k), uint8(c[1]*k), uint8(c[2]*k)), rgb(255, 255, 255), 0.35), true
 }
 
-// actionText names action act of entity s in a menu: an option as the
-// entity names it, else what the action does.
-func actionText(act ha.Action, s ha.State) string {
+func actionText(msgs locales.Messages, act ha.Action, s ha.State) string {
 	switch {
 	case !act.Option:
-		return message("action_" + act.Name)
+		if t := msgs.DeviceAction(act.Name); t != "" {
+			return t
+		}
+		return act.Name
 	case s.Domain() == "water_heater":
-		return optionText("water", act.Name)
+		return optionText(msgs, "water", act.Name)
 	}
 	return act.Name
 }

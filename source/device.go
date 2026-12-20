@@ -5,110 +5,211 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/egoist/mygo/ui"
+	"github.com/nsgo-dev/nsgo/core"
+	"github.com/nsgo-dev/nsgo/icons/lucide"
 	"github.com/oneo-me/neohm/source/internal/ha"
 	"github.com/oneo-me/neohm/source/locales"
-	"github.com/oneo-me/onevra/source/components"
-	"github.com/oneo-me/onevra/source/icons/lucide"
 )
 
-// devicePage shows the device of tile t, in area, on a page of its own, laid
-// out as an air conditioner's controls: the device drawn, its main value,
-// the slider of its level, a light's colors and what else it does or reads
-// along the bottom, below a header with the button that switches it.
-// radius rounds the corners it scrolls within.
-func (a *application) devicePage(c *ui.Context, t ha.Tile, area string, radius float32) {
-	s := a.held(t.Entity)
-	v := a.tileView(t, s)
-	name := tileName(t.Name, area)
-	l, hasLevel := s.Level()
-	hasLevel = hasLevel && s.Available()
-	value := 0.0
-	if hasLevel {
-		value = a.level(s, l)
+func (a *application) devicePage(cx *core.Scope, entityID string, radius func() core.Points, windowDrag bool) core.Node {
+	scrollRef := &core.Ref{}
+
+	tileInfo := func() (ha.Tile, string, bool) {
+		a.trackHome()
+		a.trackState()
+		return a.tileOf(entityID)
 	}
-	amount := a.sceneAmount(s, l, hasLevel, value)
-	// A light's button glows as bright as it shines, once its brightness is
-	// known: one turned on at 0 has yet to report it.
-	bright := 1.0
-	if hasLevel && l.Name == "brightness" && value > 0 {
-		bright = amount
+	state := func() ha.State {
+		t, _, ok := tileInfo()
+		if !ok {
+			return ha.State{EntityID: entityID}
+		}
+		return a.held(t.Entity)
 	}
-	pageFrame(c, radius, name, func() {
-		a.titledHeader(c, name, func() {
-			if problem := a.problem(s.Available()); problem != "" {
-				headerSubtitle(c, problem, danger)
-			} else if area != "" {
-				headerSubtitle(c, area, inkMuted)
+	view := func() tileView {
+		t, _, _ := tileInfo()
+		return a.tileView(locales.For(cx), t, state())
+	}
+	name := func() string {
+		t, area, _ := tileInfo()
+		return tileName(t.Name, area)
+	}
+	levelInfo := func() (ha.Level, bool, float64) {
+		s := state()
+		l, ok := s.Level()
+		ok = ok && s.Available()
+		val := 0.0
+		if ok {
+			val = a.level(s, l)
+		}
+		return l, ok, val
+	}
+	amount := func() float64 {
+		s := state()
+		l, ok, val := levelInfo()
+		return a.sceneAmount(s, l, ok, val)
+	}
+	bright := func() float32 {
+		l, ok, val := levelInfo()
+		if ok && l.Name == "brightness" && val > 0 {
+			return float32(amount())
+		}
+		return 1
+	}
+
+	header := a.titledHeader(
+		cx,
+		name,
+		core.Dynamic(func(cx *core.Scope) core.Node {
+			_, area, _ := tileInfo()
+			s := state()
+			msgs := locales.For(cx)
+			if problem := a.problem(msgs, s.Available()); problem != "" {
+				return headerSubtitle(func() string { return problem }, func() core.Color { return danger })
 			}
-		}, func() { a.devicePower(c, s, v, name, float32(bright)) })
-	}, func(top float32) {
-		view := components.ScrollView(c, components.ScrollViewOptions{}).Fill().ScrollbarInsets(top, 0, radius)
-		// The controls keep to the bottom, as an air conditioner's, unless
-		// they scroll.
-		fill := view.LayoutBounds().H
-		view.Children(func() {
-			ui.Column(c).FillWidth().MinHeight(fill).Padding(top+pageFade, 18, 18, 18).Children(func() {
-				// A click on the drawing switches the device, as its power
-				// button does.
-				scene := deviceScene(c, s, v, amount)
-				if _, ok := s.Toggle(); ok && s.Available() {
-					scene.OnClick(func() { a.toggle(s) })
-				}
-				a.readout(c, t, s, v, l, hasLevel, value)
-				if hasLevel {
-					title := message("level_" + l.Name)
-					sliderRow(c, slider{
-						Value: value, Min: l.Min, Max: l.Max, Step: l.Step,
-						Label: title, Lower: locales.Decrease(title), Raise: locales.Increase(title),
-						Color: v.color,
-						Bound: func(f float64) string { return strconv.Itoa(int(math.Round(f))) + "%" },
-						Stops: l.Stops(),
-						Set:   func(f float64) { a.setLevel(s, l, f) },
-					})
-				}
-				if s.Domain() == "light" {
-					a.lightColors(c, s)
-				}
-				a.deviceTiles(c, t, s, v)
-			})
-		})
-	})
+			if area != "" {
+				return headerSubtitle(func() string { return area }, func() core.Color { return inkMuted })
+			}
+			return nil
+		}),
+		a.devicePower(cx, state, view, name, bright),
+	)
+
+	s0 := core.Untracked(cx, state)
+
+	content := core.Scroll{
+		Ref:         scrollRef,
+		EdgeEffects: core.EdgeEffects{Top: core.EdgeEffectSoft},
+		Style:       core.Style{FlexGrow: 1, Width: core.Pct(100), Height: core.Pct(100)},
+		Children: []core.Node{
+			core.View{
+				Style: core.Style{
+					Width:     core.Pct(100),
+					MinHeight: core.Pct(100),
+					Padding:   core.Edges{Top: headerTotal + pageFade, Right: 18, Bottom: 18, Left: 18},
+				},
+				Children: []core.Node{
+					deviceScene(cx, state, view, amount, func() {
+						s := state()
+						if _, ok := s.Toggle(); ok && s.Available() {
+							a.toggle(s)
+						}
+					}),
+					a.readout(cx, tileInfo, state, view, levelInfo),
+					core.Show{
+						When: func() bool {
+							_, ok, _ := levelInfo()
+							return ok
+						},
+						Then: func(cx *core.Scope) core.Node {
+							return sliderRow(cx, sliderOpts{
+								Value: func() float64 { _, _, v := levelInfo(); return v },
+								Min:   func() float64 { l, _, _ := levelInfo(); return l.Min },
+								Max:   func() float64 { l, _, _ := levelInfo(); return l.Max },
+								Step:  func() float64 { l, _, _ := levelInfo(); return l.Step },
+								Label: func() string {
+									l, _, _ := levelInfo()
+									return levelText(locales.For(cx), l.Name)
+								},
+								Lower: func() string {
+									l, _, _ := levelInfo()
+									msgs := locales.For(cx)
+									return msgs.Decrease(levelText(msgs, l.Name))
+								},
+								Raise: func() string {
+									l, _, _ := levelInfo()
+									msgs := locales.For(cx)
+									return msgs.Increase(levelText(msgs, l.Name))
+								},
+								Color: func() core.Color { return view().color },
+								Bound: func(f float64) string { return strconv.Itoa(int(math.Round(f))) + "%" },
+								Stops: func() []float64 { l, _, _ := levelInfo(); return l.Stops() },
+								Set: func(f float64) {
+									s := state()
+									l, ok, _ := levelInfo()
+									if ok {
+										a.setLevel(s, l, f)
+									}
+								},
+							})
+						},
+					},
+					func() core.Node {
+						if s0.Domain() == "light" {
+							return a.lightColors(cx, state)
+						}
+						return nil
+					}(),
+					core.Dynamic(func(cx *core.Scope) core.Node {
+						t, _, ok := tileInfo()
+						if !ok {
+							return nil
+						}
+						tiles := a.deviceTiles(cx, t, state(), view())
+						if tiles != nil {
+							return tiles
+						}
+						_, hasLevel, _ := levelInfo()
+						s := state()
+						_, _, warmth := s.Whites()
+						if !hasLevel && !(s.Domain() == "light" && (warmth || s.Colorful())) {
+							return core.View{Style: core.Style{FlexGrow: 0.45}}
+						}
+						return nil
+					}),
+				},
+			},
+		},
+	}
+
+	return pageFrame(cx, radius, windowDrag, scrollRef, header, content)
 }
 
-// problem is what keeps a device from being controlled, if anything: the
-// error shown, the connection lost or the device unavailable.
-func (a *application) problem(available bool) string {
+func levelText(msgs locales.Messages, name string) string {
+	if s := msgs.LevelLabel(name); s != "" {
+		return s
+	}
+	return name
+}
+
+func (a *application) problem(msgs locales.Messages, available bool) string {
 	switch {
-	case a.errorDisplay() != "":
-		return a.errorDisplay()
+	case a.errorDisplay(msgs) != "":
+		return a.errorDisplay(msgs)
 	case !a.online:
-		return locales.Offline()
+		return msgs.Offline()
 	case !available:
-		return locales.Unavailable()
+		return msgs.Unavailable()
 	}
 	return ""
 }
 
-// devicePower is the button of a device that switches it on and off, as an
-// air conditioner's power button, or opens and closes it, as its tile does,
-// glowing at bright, 0 to 1. A cover's or a valve's shows its icon.
-func (a *application) devicePower(c *ui.Context, s ha.State, v tileView, name string, bright float32) {
-	act, ok := s.Toggle()
-	if !ok {
-		return
-	}
-	icon := lucide.Power
-	if act.Name == "open" || act.Name == "close" {
-		icon = v.icon
-	}
-	if powerButton(c, locales.QuickSwitch(name), icon, v.lit, !s.Available(), v.color, bright).Role(ui.RoleSwitch).Clicked() {
-		a.toggle(s)
+func (a *application) devicePower(cx *core.Scope, state func() ha.State, view func() tileView, name func() string, bright func() float32) core.Node {
+	return core.Show{
+		When: func() bool {
+			_, ok := state().Toggle()
+			return ok
+		},
+		Then: func(cx *core.Scope) core.Node {
+			return powerButton(
+				func() string { return locales.QuickSwitch(cx, name()) },
+				func() *core.SVG {
+					s := state()
+					if act, ok := s.Toggle(); ok && (act.Name == "open" || act.Name == "close") {
+						return view().icon()
+					}
+					return lucide.Power()
+				},
+				func() bool { return view().lit },
+				func() bool { return !state().Available() },
+				func() core.Color { return view().color },
+				bright,
+				func() { a.toggle(state()) },
+			)
+		},
 	}
 }
 
-// sceneAmount is how far the level of entity s goes, 0 to 1, for its
-// drawing: the level set, else whether it is on or open.
 func (a *application) sceneAmount(s ha.State, l ha.Level, hasLevel bool, value float64) float64 {
 	if hasLevel && l.Max > l.Min {
 		return (value - l.Min) / (l.Max - l.Min)
@@ -119,54 +220,114 @@ func (a *application) sceneAmount(s ha.State, l ha.Level, hasLevel bool, value f
 	return 0
 }
 
-// readout shows the main value of a device large in the middle, as an air
-// conditioner's target temperature: the level it is set to, its main
-// reading or its state. Below it shows what the reading is, or a detail, as
-// the title playing.
-func (a *application) readout(c *ui.Context, t ha.Tile, s ha.State, v tileView, l ha.Level, hasLevel bool, value float64) {
-	var number, unit, text, detail string
-	switch {
-	case s.Domain() == "sensor" || s.Domain() == "binary_sensor":
-		// One Home Assistant names only by its ID goes by the device's name.
-		if s.Str("friendly_name") != "" {
-			detail = tileName(s.Name(), t.Name)
+func (a *application) readout(
+	cx *core.Scope,
+	tileInfo func() (ha.Tile, string, bool),
+	state func() ha.State,
+	view func() tileView,
+	levelInfo func() (ha.Level, bool, float64),
+) core.Node {
+	parts := func() (number, unit, text, detail string, col core.Color) {
+		t, _, _ := tileInfo()
+		s := state()
+		v := view()
+		l, hasLevel, value := levelInfo()
+		msgs := locales.For(cx)
+		col = v.color
+		switch {
+		case s.Domain() == "sensor" || s.Domain() == "binary_sensor":
+			if s.Str("friendly_name") != "" {
+				detail = tileName(s.Name(), t.Name)
+			}
+			number, unit = a.readingParts(msgs, s)
+			if _, err := strconv.ParseFloat(number, 64); err != nil {
+				text, number, unit = a.readingText(msgs, s), "", ""
+			}
+		case hasLevel && (l.Name != "brightness" || s.Active() && value > 0):
+			number, unit = strconv.Itoa(int(math.Round(value))), "%"
+		default:
+			text = stateText(msgs, s)
+			if rest, ok := strings.CutPrefix(v.status, text+" · "); ok {
+				detail = rest
+			}
 		}
-		number, unit = a.readingParts(s)
-		if _, err := strconv.ParseFloat(number, 64); err != nil {
-			text, number, unit = a.readingText(s), "", ""
-		}
-	case hasLevel && (l.Name != "brightness" || s.Active() && value > 0):
-		number, unit = strconv.Itoa(int(math.Round(value))), "%"
-	default:
-		text = stateText(s)
-		if rest, ok := strings.CutPrefix(v.status, text+" · "); ok {
-			detail = rest
-		}
+		return
 	}
-	ui.Column(c).FillWidth().AlignItems(ui.Center).Margin(0, 0, 14, 0).Children(func() {
-		if number != "" {
-			bigNumber(c, number, unit, v.color)
-		} else {
-			ui.Row(c).FillWidth().AlignItems(ui.Center).Children(func() {
-				// An unseen digit keeps a number's room, so that the page
-				// keeps still as a light's level turns to its state.
-				components.Text(c, "0").FontSize(68).FontWeight(300).SingleLine().Width(0).Invisible()
-				components.Text(c, text).FontSize(40).FontWeight(300).TextColor(ink).MaxLines(2).Ellipsis("…").Grow(1).MinWidth(0).TextAlign(ui.Center)
-			})
-		}
-		if detail != "" {
-			components.Text(c, detail).FontSize(14).TextColor(inkMuted.Mix(v.color, 0.4)).SingleLine().Ellipsis("…").FillWidth().TextAlign(ui.Center)
-		}
-	})
+
+	return core.View{
+		Style: core.Style{
+			Width:      core.Pct(100),
+			AlignItems: core.AlignCenter,
+			Margin:     core.Edges{Bottom: 14},
+		},
+		Children: []core.Node{
+			core.Show{
+				When: func() bool {
+					n, _, _, _, _ := parts()
+					return n != ""
+				},
+				Then: func(cx *core.Scope) core.Node {
+					return bigNumber(
+						func() string { n, _, _, _, _ := parts(); return n },
+						func() string { _, u, _, _, _ := parts(); return u },
+						func() core.Color { _, _, _, _, c := parts(); return c },
+					)
+				},
+				Else: func(cx *core.Scope) core.Node {
+					return core.View{
+						Style: core.Style{
+							Width:      core.Pct(100),
+							Direction:  core.Row,
+							AlignItems: core.AlignCenter,
+							MinHeight:  core.Pt(80),
+						},
+						Children: []core.Node{
+							core.Text{
+								ContentFunc: func() string { _, _, t, _, _ := parts(); return t },
+								MaxLines:    2,
+								Style: core.Style{
+									FontSize:   40,
+									FontWeight: core.FontWeightLight,
+									Color:      ink,
+									FlexGrow:   1,
+									MinWidth:   core.Pt(0),
+									TextAlign:  core.TextAlignCenter,
+								},
+							},
+						},
+					}
+				},
+			},
+			core.Show{
+				When: func() bool {
+					_, _, _, d, _ := parts()
+					return d != ""
+				},
+				Then: func(cx *core.Scope) core.Node {
+					return core.Text{
+						ContentFunc: func() string { _, _, _, d, _ := parts(); return d },
+						MaxLines:    1,
+						StyleFunc: func() core.Style {
+							_, _, _, _, c := parts()
+							return core.Style{
+								FontSize:  14,
+								Color:     mixColor(inkMuted, c, 0.4),
+								Width:     core.Pct(100),
+								TextAlign: core.TextAlignCenter,
+							}
+						},
+					}
+				},
+			},
+		},
+	}
 }
 
-// deviceTiles are what a device does besides switching on and off, or what
-// else it reads, as tiles along the bottom of its page. Options, as a
-// select's, make one tile whose menu chooses among them.
-func (a *application) deviceTiles(c *ui.Context, t ha.Tile, s ha.State, v tileView) {
+func (a *application) deviceTiles(cx *core.Scope, t ha.Tile, s ha.State, v tileView) core.Node {
 	if d := s.Domain(); d == "sensor" || d == "binary_sensor" {
-		tileRows(c, len(t.Readings), func(i int) { a.readingTile(c, t, t.Readings[i]) })
-		return
+		return tileRows(len(t.Readings), func(i int) core.Node {
+			return a.readingTile(cx, t, t.Readings[i])
+		})
 	}
 	power := false
 	if act, ok := s.Toggle(); ok {
@@ -186,42 +347,52 @@ func (a *application) deviceTiles(c *ui.Context, t ha.Tile, s ha.State, v tileVi
 	if len(options) > 0 {
 		n++
 	}
-	tileRows(c, n, func(i int) {
+	return tileRows(n, func(i int) core.Node {
 		if i < len(actions) {
 			act := actions[i]
-			if actionTile(c.Key(act.Name), act, s, v).Clicked() {
-				a.perform(s, act)
-			}
-			return
+			return a.actionTile(cx, act, s, v)
 		}
-		a.optionTile(c, s, v, options)
+		return a.optionTile(cx, s, v, options)
 	})
 }
 
-// actionTile is a tile that asks for act, its dot lit while the device is
-// where it leads.
-func actionTile(c *ui.Context, act ha.Action, s ha.State, v tileView) ui.Element {
-	label := actionText(act, s)
-	tile := tileBase(c, label, act.Disabled || !s.Available()).Checked(act.Current)
-	tile.Children(func() {
-		ui.Row(c).FillWidth().Children(func() {
-			tileIcon(c, actionIcon(act.Name), v.color)
-			ui.Spacer(c)
-			if act.Current {
-				tileDot(c, true, v.color)
-			}
-		})
-		ui.Spacer(c)
-		components.Text(c, label).FontSize(12).Bold().TextColor(ink).MaxLines(2).Ellipsis("…")
-	})
-	return tile
+func (a *application) actionTile(cx *core.Scope, act ha.Action, s ha.State, v tileView) core.Node {
+	label := func() string { return actionText(locales.For(cx), act, s) }
+	disabled := func() bool { return act.Disabled || !s.Available() }
+	checked := func() bool { return act.Current }
+	return tileBase(
+		label,
+		disabled,
+		checked,
+		func() { a.perform(s, act) },
+		core.View{
+			Style: core.Style{Width: core.Pct(100), Direction: core.Row, AlignItems: core.AlignStart},
+			Children: []core.Node{
+				tileIcon(actionIcon(act.Name), func() core.Color { return v.color }),
+				core.View{Style: core.Style{FlexGrow: 1}},
+				func() core.Node {
+					if act.Current {
+						return tileDot(func() bool { return true }, func() core.Color { return v.color })
+					}
+					return nil
+				}(),
+			},
+		},
+		core.View{Style: core.Style{FlexGrow: 1}},
+		core.Text{
+			ContentFunc: label,
+			MaxLines:    2,
+			Style:       core.Style{FontSize: 12, FontWeight: core.FontWeightBold, Color: ink},
+		},
+	)
 }
 
-// optionTile chooses among the options of entity s from its menu.
-func (a *application) optionTile(c *ui.Context, s ha.State, v tileView, options []ha.Action) {
-	kind, title := "select", locales.Option()
+func (a *application) optionTile(cx *core.Scope, s ha.State, v tileView, options []ha.Action) core.Node {
+	kind := "select"
+	title := func() string { return locales.Option(cx) }
 	if s.Domain() == "water_heater" {
-		kind, title = "water", locales.Mode()
+		kind = "water"
+		title = func() string { return locales.Mode(cx) }
 	}
 	names := make([]string, len(options))
 	current := ""
@@ -231,30 +402,55 @@ func (a *application) optionTile(c *ui.Context, s ha.State, v tileView, options 
 			current = o.Name
 		}
 	}
-	menuTile(c, v.icon, v.color, title, optionText(kind, current), kind, current, names, !s.Available(), func(name string) {
-		for _, o := range options {
-			if o.Name == name {
-				a.perform(s, o)
+	return menuTile(
+		cx,
+		v.icon,
+		func() core.Color { return v.color },
+		title,
+		func() string { return optionText(locales.For(cx), kind, current) },
+		kind,
+		func() string { return current },
+		func() []string { return names },
+		func() bool { return !s.Available() },
+		core.AlignEnd,
+		func(choice string) {
+			for _, o := range options {
+				if o.Name == choice {
+					a.perform(s, o)
+					return
+				}
 			}
-		}
-	})
+		},
+	)
 }
 
-// readingTile shows reading r of the sensor device of tile t, named
-// without the device's name.
-func (a *application) readingTile(c *ui.Context, t ha.Tile, r ha.State) {
-	name, value := tileName(r.Name(), t.Name), a.readingText(r)
-	look := a.sensorTile(ha.Tile{}, r)
-	ui.Column(c.Key(r.EntityID)).Grow(1).Basis(0).MinWidth(0).Height(controlHeight).Radius(20).Padding(12, 8, 12, 10).
-		Background(tileFace).Border(1, tileEdge).Label(name + ": " + value).Children(func() {
-		tileIcon(c, look.icon, look.color)
-		ui.Spacer(c)
-		tileText(c, name, value)
-	})
+func (a *application) readingTile(cx *core.Scope, t ha.Tile, r ha.State) core.Node {
+	msgs := locales.For(cx)
+	name := tileName(r.Name(), t.Name)
+	value := a.readingText(msgs, r)
+	look := a.sensorTile(msgs, ha.Tile{}, r)
+	return core.View{
+		Label: name + ": " + value,
+		Style: core.Style{
+			Width:        core.Pct(100),
+			MinWidth:     core.Pt(0),
+			Height:       core.Pt(controlHeight),
+			CornerRadius: 20,
+			Padding:      core.Edges{Top: 12, Right: 8, Bottom: 12, Left: 10},
+			Background:   tileFace,
+			BorderWidth:  1,
+			BorderColor:  tileEdge,
+			AlignItems:   core.AlignStart,
+		},
+		Children: []core.Node{
+			tileIcon(look.icon, func() core.Color { return look.color }),
+			core.View{Style: core.Style{FlexGrow: 1}},
+			tileText(func() string { return name }, func() string { return value }),
+		},
+	}
 }
 
-// actionIcon is the icon of the tile of the action named name.
-func actionIcon(name string) func() *ui.SVG {
+func actionIcon(name string) func() *core.SVG {
 	switch name {
 	case "turn_on", "turn_off":
 		return lucide.Power

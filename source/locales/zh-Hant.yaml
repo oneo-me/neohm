@@ -1,0 +1,232 @@
+NSLocalNetworkUsageDescription: "NeoHM 會連線到區域網路中的 Home Assistant。"
+appName: "NeoHM"
+languageName: "繁體中文"
+noDevices: "沒有裝置"
+noDevicesBody: "Home Assistant 中沒有可以在這裡顯示的裝置。"
+room: "室內"
+power: "電源"
+eco: "節能模式"
+mode: "模式"
+fanSpeed: "風速"
+sleep: "睡眠"
+airflow: "風向"
+back: "返回"
+on: "開"
+off: "關"
+lower: "降低溫度"
+raise: "提高溫度"
+target: "目標溫度"
+offline: "離線"
+unavailable: "無法使用"
+climateMode: >-
+  {value, select,
+    off {關閉}
+    cool {冷氣}
+    heat {暖氣}
+    heat_cool {冷暖}
+    auto {自動}
+    dry {除濕}
+    fan_only {送風}
+    other {}
+  }
+fanMode: >-
+  {value, select,
+    auto {自動}
+    low {低}
+    medium {中}
+    middle {中}
+    mid {中}
+    high {高}
+    quiet {靜音}
+    silent {靜音}
+    turbo {強力}
+    strong {強力}
+    focus {集中}
+    diffuse {擴散}
+    other {}
+  }
+swingMode: >-
+  {value, select,
+    on {擺風}
+    off {固定}
+    vertical {上下}
+    horizontal {左右}
+    both {全方位}
+    other {}
+  }
+otherDevices: "其他"
+pinned: "置頂"
+pin: "置頂"
+unpin: "取消置頂"
+quickSwitch: "開關{name}"
+deviceDetails: "{name}詳情"
+decrease: "減小{name}"
+increase: "增大{name}"
+option: "選項"
+levelLabel: >-
+  {value, select,
+    brightness {亮度}
+    speed {風速}
+    position {位置}
+    volume {音量}
+    humidity {目標濕度}
+    other {}
+  }
+chooseColor: "選擇顏色"
+color: "顏色"
+colorTemperature: "色溫"
+colorName: >-
+  {value, select,
+    red {紅色}
+    orange {橙色}
+    yellow {黃色}
+    green {綠色}
+    blue {藍色}
+    purple {紫色}
+    other {}
+  }
+entityState: >-
+  {value, select,
+    on {已開啟}
+    off {已關閉}
+    open {已打開}
+    closed {已關閉}
+    opening {正在打開}
+    closing {正在關閉}
+    locked {已上鎖}
+    unlocked {已解鎖}
+    locking {正在上鎖}
+    unlocking {正在解鎖}
+    jammed {卡住}
+    playing {正在播放}
+    paused {已暫停}
+    idle {閒置}
+    buffering {正在緩衝}
+    standby {待機}
+    cleaning {正在清掃}
+    docked {在充電座}
+    returning {正在返回}
+    error {故障}
+    mowing {正在割草}
+    recording {正在錄影}
+    streaming {串流中}
+    disarmed {已解除警戒}
+    armed_home {在家警戒}
+    armed_away {離家警戒}
+    armed_night {夜間警戒}
+    armed_vacation {度假警戒}
+    armed_custom_bypass {自訂警戒}
+    pending {等待中}
+    arming {正在啟動警戒}
+    disarming {正在解除警戒}
+    triggered {已觸發}
+    unknown {未知}
+    other {}
+  }
+sensorState: >-
+  {value, select,
+    clear {未偵測到}
+    detected {偵測到}
+    dry {乾燥}
+    wet {潮濕}
+    safe {安全}
+    unsafe {不安全}
+    normal {正常}
+    hot {過熱}
+    cold {過冷}
+    dark {無光}
+    light {有光}
+    unplugged {未插入}
+    plugged {已插入}
+    still {靜止}
+    moving {移動中}
+    stopped {未運轉}
+    running {運轉中}
+    other {}
+  }
+waterMode: >-
+  {value, select,
+    eco {節能}
+    electric {電熱}
+    gas {瓦斯}
+    heat_pump {熱泵}
+    high_demand {高需求}
+    performance {高效能}
+    off {關閉}
+    other {}
+  }
+deviceAction: >-
+  {value, select,
+    turn_on {開啟}
+    turn_off {關閉}
+    open {打開}
+    close {關閉}
+    stop {停止}
+    lock {上鎖}
+    unlock {解鎖}
+    open_door {開門}
+    play {播放}
+    pause {暫停}
+    next {下一首}
+    previous {上一首}
+    start {開始}
+    return {返回充電座}
+    locate {定位}
+    dock {返回充電座}
+    disarm {解除警戒}
+    arm_home {在家警戒}
+    arm_away {離家警戒}
+    arm_night {夜間警戒}
+    arm_vacation {度假警戒}
+    arm_custom_bypass {自訂警戒}
+    press {按下}
+    other {}
+  }
+settings: "設定…"
+settingsTitle: "設定"
+closeSettings: "關閉設定"
+quit: "結束 NeoHM"
+openPanel: "打開面板"
+connection: "Home Assistant"
+address: "網址"
+token: "存取權杖"
+tokenHint: "在 Home Assistant 個人資料頁建立長期權杖。"
+general: "一般"
+language: "語言"
+languageSystem: "跟隨系統"
+openAtLogin: "登入時打開"
+openAtLoginHint: "登入後自動啟動 NeoHM。"
+openAtLoginError: "無法更改 NeoHM 是否在登入時打開。"
+connect: "連線"
+connecting: "正在連線…"
+connectedTo: "{count, plural, =0 {已連線，但沒有找到裝置} other {已連線，共 # 個裝置}}"
+setupTitle: "連線到 Home Assistant"
+setupBody: "填寫 Home Assistant 網址和存取權杖，即可查看你的裝置。"
+unauthorized: "Home Assistant 拒絕了存取權杖。"
+requestError: "無法連線到 Home Assistant。"
+saveError: "無法儲存偏好設定。"
+loadError: "無法讀取偏好設定。"
+trayError: "無法建立選單列圖示。"
+trayIconError: "無法建立系統匣圖示。"
+checkForUpdates: "檢查更新"
+updateChecking: "正在檢查更新…"
+updateCurrent: "NeoHM 已是最新版本"
+updateVersion: "版本 {version}"
+updateYours: "目前版本 {version}"
+updateDisabled: "此副本無法自行更新"
+updateDisabledBody: "將 NeoHM 移到「應用程式」檔案夾後即可更新。"
+updateDisabledBodyWindows: "使用安裝程式安裝 NeoHM 後即可更新。"
+updateDisabledBodyLinux: "使用 install.sh 安裝 NeoHM 後即可更新。"
+updateCheckError: "無法檢查更新"
+updateInstallError: "無法安裝更新"
+updateRetry: "再試一次"
+updateAvailable: "NeoHM {version} 現已推出"
+updateInstall: "安裝並重新啟動"
+updateInstalling: "正在下載 NeoHM {version}…"
+updateRelaunch: "安裝完成後 NeoHM 將重新啟動。"
+updates: "更新"
+autoCheckUpdates: "自動檢查"
+autoCheckUpdatesHint: "開啟開關後，NeoHM 每天檢查一次，有新版本時通知你。"
+updateNotificationBody: "打開設定即可安裝。"
+settingsUpdate: "設定，有可用的更新"
+updateDownload: "下載更新"

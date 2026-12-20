@@ -6,7 +6,7 @@
 
 <p align="center">
   <strong>English</strong> |
-  <a href="README.zh-CN.md">简体中文</a>
+  <a href="docs/readme/README.zh-CN.md">简体中文</a>
 </p>
 
 <p align="center">
@@ -17,11 +17,7 @@
 </p>
 
 <p align="center">
-  <a href="https://awesomemygo.dev/apps/neohm"><img alt="Listed on Awesome MyGo" src="https://awesomemygo.dev/badge.svg"></a>
-</p>
-
-<p align="center">
-  NeoHM is a menu bar app for macOS, and a tray app for Windows and Linux, that controls the devices of a Home Assistant instance, with full controls for air conditioners. It is built in Go with <a href="https://github.com/egoist/mygo">MyGo</a> and <a href="https://github.com/oneo-me/onevra">Onevra</a>.
+  NeoHM is a menu bar app for macOS, and a tray app for Windows and Linux, that controls the devices of a Home Assistant instance, with full controls for air conditioners. It is built in Go with <a href="https://nsgo.dev">NSGo</a>.
 </p>
 
 <p align="center">
@@ -46,8 +42,8 @@ NeoHM needs a Home Assistant instance the computer can reach. Download the lates
   xattr -dr com.apple.quarantine /Applications/NeoHM.app
   ```
 
-- **Windows**: run `NeoHM.Setup.<version>.amd64.exe`, or the `arm64` one on ARM. NeoHM is not signed, so SmartScreen warns before its first launch: click **More info**, then **Run anyway**.
-- **Linux**: install it for your user with the command below. Its tray icon needs `libayatana-appindicator3`, and the script names any other library missing. The `.deb` package installs it for every user instead, but does not update itself.
+- **Windows**: run the `-windows-x64-setup.exe` installer, or `-windows-arm64-setup.exe` on ARM. NeoHM is not signed, so SmartScreen warns before its first launch: click **More info**, then **Run anyway**.
+- **Linux**: install it for your user with the command below. `.deb`, `.pkg.tar.gz` and `.AppImage` packages are also on Releases; system packages do not update themselves.
 
   ```sh
   curl -fsSL https://github.com/oneo-me/neohm/releases/latest/download/install.sh | sh
@@ -74,23 +70,27 @@ Issues confirming that a kind of device works are welcome too. To change the cod
 
 ## Development
 
-The Go module and the MyGo packaging configuration live in `source/`. Building needs Go 1.27 or later. Run Go and MyGo commands from that directory:
+The Go module and the NSGo packaging configuration (`source/nsgo.yaml`) live in `source/`. Building needs Go 1.27 or later. Run Go and NSGo commands from that directory:
 
 ```sh
 cd source
-go tool mygo dev      # run with live reload
-go test ./...         # headless tests; never opens a window
-go tool mygo build    # this system's app and installer in ../dist
+go tool nsgo dev                  # run with live reload
+go tool nsgo check                # validate config, catalogs and targets
+go test ./...                     # headless tests; never opens a window
+go tool nsgo test -target macos   # native macOS UI tests
+go tool nsgo i18n                 # regenerate locales/catalog_gen.go from locales/*.yaml
+go tool nsgo build                # this system's app and installer in ../dist
 ```
 
 ### Releasing
 
-Pushing a tag `v<version>` builds the apps for macOS, Windows and Linux on GitHub Actions and publishes them, with their updates, as a release whose notes are that version's section of [CHANGELOG.md](CHANGELOG.md):
+Pushing a tag `v<version>` builds the apps for macOS, Windows and Linux on GitHub Actions and publishes them, with their updates, as a release whose notes come from [CHANGELOG.md](CHANGELOG.md):
 
-1. Set `version` in `source/mygo.json`, and rename `[Unreleased]` in the changelog to `[<version>] - <date>`.
-2. Commit, then `git tag v<version>` and `git push origin v<version>`.
+1. Set `version` in `source/nsgo.yaml`.
+2. Rewrite [CHANGELOG.md](CHANGELOG.md) from `changelog.d/` under `## [<version>] - <date>` and delete the consumed fragments.
+3. Commit, then run `git tag v<version>` and `git push origin v<version>`.
 
-The workflow signs updates with the `MYGO_UPDATER_PRIVATE_KEY` secret, the key whose public half is `updates.publicKey` in `mygo.json`. Installed apps accept only updates signed with it, so keep a copy outside the repository.
+The workflow signs updates with the `NSGO_UPDATES_KEY` secret, the key whose public half is `updates.key` in `source/nsgo.yaml`. Installed apps accept only updates signed with it, so keep a copy outside the repository.
 
 ### Website
 

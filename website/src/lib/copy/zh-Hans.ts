@@ -139,7 +139,7 @@ export const zhHans = {
     architectures: "Apple 芯片 · Intel · x64 · ARM64",
     privacyTitle: "数据留在本机",
     privacyBody:
-      "地址、令牌和语言保存在 ~/.neohm/config.json，只有你的用户能读取。NeoHM 只与你填写的 Home Assistant 通信，仅在检查更新时访问 GitHub，默认每天一次，可在设置中关闭。",
+      "地址、令牌和语言保存在 ~/.neohm/config.yaml，只有你的用户能读取。NeoHM 只与你填写的 Home Assistant 通信，仅在检查更新时访问 GitHub，默认每天一次，可在设置中关闭。",
     requirements: ["macOS 13+", "Windows · Linux", "全架构", "Home Assistant"],
   },
   faq: {
@@ -166,7 +166,7 @@ export const zhHans = {
       {
         question: "访问令牌保存在哪里？",
         answer:
-          "和其他设置一起保存在 ~/.neohm/config.json，只有你的用户能读取。令牌只会发送到你填写的地址。",
+          "和其他设置一起保存在 ~/.neohm/config.yaml，只有你的用户能读取。令牌只会发送到你填写的地址。",
       },
       {
         question: "可以连接多个家吗？",

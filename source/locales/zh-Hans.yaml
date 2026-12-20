@@ -1,0 +1,232 @@
+NSLocalNetworkUsageDescription: "NeoHM 会连接本地网络中的 Home Assistant。"
+appName: "NeoHM"
+languageName: "简体中文"
+noDevices: "没有设备"
+noDevicesBody: "Home Assistant 中没有可以在这里显示的设备。"
+room: "室内"
+power: "电源"
+eco: "节能模式"
+mode: "模式"
+fanSpeed: "风速"
+sleep: "睡眠"
+airflow: "风向"
+back: "返回"
+on: "开"
+off: "关"
+lower: "降低温度"
+raise: "升高温度"
+target: "目标温度"
+offline: "离线"
+unavailable: "不可用"
+climateMode: >-
+  {value, select,
+    off {关闭}
+    cool {制冷}
+    heat {制热}
+    heat_cool {冷暖}
+    auto {自动}
+    dry {除湿}
+    fan_only {送风}
+    other {}
+  }
+fanMode: >-
+  {value, select,
+    auto {自动}
+    low {低}
+    medium {中}
+    middle {中}
+    mid {中}
+    high {高}
+    quiet {静音}
+    silent {静音}
+    turbo {强劲}
+    strong {强劲}
+    focus {集中}
+    diffuse {扩散}
+    other {}
+  }
+swingMode: >-
+  {value, select,
+    on {摆风}
+    off {固定}
+    vertical {上下}
+    horizontal {左右}
+    both {全向}
+    other {}
+  }
+otherDevices: "其他"
+pinned: "置顶"
+pin: "置顶"
+unpin: "取消置顶"
+quickSwitch: "开关{name}"
+deviceDetails: "{name}详情"
+decrease: "减小{name}"
+increase: "增大{name}"
+option: "选项"
+levelLabel: >-
+  {value, select,
+    brightness {亮度}
+    speed {风速}
+    position {位置}
+    volume {音量}
+    humidity {目标湿度}
+    other {}
+  }
+chooseColor: "选择颜色"
+color: "颜色"
+colorTemperature: "色温"
+colorName: >-
+  {value, select,
+    red {红色}
+    orange {橙色}
+    yellow {黄色}
+    green {绿色}
+    blue {蓝色}
+    purple {紫色}
+    other {}
+  }
+entityState: >-
+  {value, select,
+    on {已开启}
+    off {已关闭}
+    open {已打开}
+    closed {已关闭}
+    opening {正在打开}
+    closing {正在关闭}
+    locked {已上锁}
+    unlocked {已解锁}
+    locking {正在上锁}
+    unlocking {正在解锁}
+    jammed {卡住}
+    playing {正在播放}
+    paused {已暂停}
+    idle {空闲}
+    buffering {正在缓冲}
+    standby {待机}
+    cleaning {正在清扫}
+    docked {在基站}
+    returning {正在返回}
+    error {故障}
+    mowing {正在割草}
+    recording {正在录像}
+    streaming {直播中}
+    disarmed {已撤防}
+    armed_home {在家布防}
+    armed_away {离家布防}
+    armed_night {夜间布防}
+    armed_vacation {度假布防}
+    armed_custom_bypass {自定义布防}
+    pending {等待中}
+    arming {正在布防}
+    disarming {正在撤防}
+    triggered {已触发}
+    unknown {未知}
+    other {}
+  }
+sensorState: >-
+  {value, select,
+    clear {未检测到}
+    detected {检测到}
+    dry {干燥}
+    wet {潮湿}
+    safe {安全}
+    unsafe {不安全}
+    normal {正常}
+    hot {过热}
+    cold {过冷}
+    dark {无光}
+    light {有光}
+    unplugged {未插入}
+    plugged {已插入}
+    still {静止}
+    moving {移动中}
+    stopped {未运行}
+    running {运行中}
+    other {}
+  }
+waterMode: >-
+  {value, select,
+    eco {节能}
+    electric {电加热}
+    gas {燃气}
+    heat_pump {热泵}
+    high_demand {高需求}
+    performance {高性能}
+    off {关闭}
+    other {}
+  }
+deviceAction: >-
+  {value, select,
+    turn_on {打开}
+    turn_off {关闭}
+    open {打开}
+    close {关闭}
+    stop {停止}
+    lock {上锁}
+    unlock {解锁}
+    open_door {开门}
+    play {播放}
+    pause {暂停}
+    next {下一首}
+    previous {上一首}
+    start {开始}
+    return {返回基站}
+    locate {定位}
+    dock {返回基站}
+    disarm {撤防}
+    arm_home {在家布防}
+    arm_away {离家布防}
+    arm_night {夜间布防}
+    arm_vacation {度假布防}
+    arm_custom_bypass {自定义布防}
+    press {按下}
+    other {}
+  }
+settings: "设置…"
+settingsTitle: "设置"
+closeSettings: "关闭设置"
+quit: "退出 NeoHM"
+openPanel: "打开面板"
+connection: "Home Assistant"
+address: "地址"
+token: "访问令牌"
+tokenHint: "在 Home Assistant 个人资料页创建长期令牌。"
+general: "通用"
+language: "语言"
+languageSystem: "跟随系统"
+openAtLogin: "登录时打开"
+openAtLoginHint: "登录后自动启动 NeoHM。"
+openAtLoginError: "无法更改 NeoHM 是否在登录时打开。"
+connect: "连接"
+connecting: "正在连接…"
+connectedTo: "{count, plural, =0 {已连接，但没有找到设备} other {已连接，共 # 个设备}}"
+setupTitle: "连接 Home Assistant"
+setupBody: "填写 Home Assistant 地址和访问令牌，即可查看你的设备。"
+unauthorized: "Home Assistant 拒绝了访问令牌。"
+requestError: "无法连接 Home Assistant。"
+saveError: "无法保存偏好设置。"
+loadError: "无法读取偏好设置。"
+trayError: "无法创建菜单栏图标。"
+trayIconError: "无法创建托盘图标。"
+checkForUpdates: "检查更新"
+updateChecking: "正在检查更新…"
+updateCurrent: "NeoHM 已是最新版本"
+updateVersion: "版本 {version}"
+updateYours: "当前版本 {version}"
+updateDisabled: "此副本无法自行更新"
+updateDisabledBody: "将 NeoHM 移到“应用程序”文件夹后即可更新。"
+updateDisabledBodyWindows: "使用安装程序安装 NeoHM 后即可更新。"
+updateDisabledBodyLinux: "使用 install.sh 安装 NeoHM 后即可更新。"
+updateCheckError: "无法检查更新"
+updateInstallError: "无法安装更新"
+updateRetry: "重试"
+updateAvailable: "NeoHM {version} 现已推出"
+updateInstall: "安装并重新启动"
+updateInstalling: "正在下载 NeoHM {version}…"
+updateRelaunch: "安装完成后 NeoHM 将重新启动。"
+updates: "更新"
+autoCheckUpdates: "自动检查"
+autoCheckUpdatesHint: "打开开关后，NeoHM 每天检查一次，有新版本时通知你。"
+updateNotificationBody: "打开设置即可安装。"
+settingsUpdate: "设置，有可用更新"
+updateDownload: "下载更新"

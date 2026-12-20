@@ -5,71 +5,65 @@ on:
     tags: ["v*"]
 
 permissions:
-  contents: write # the release, and the uploads to it
+  contents: read
 
 concurrency:
   group: release-${{ github.ref }}
 
 jobs:
-  draft-release:
+  check-release:
+    name: Check release
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v7
 
-      - name: Check the version
+      - name: Check version and changelog
+        env:
+          TAG: ${{ github.ref_name }}
+          HAS_UPDATES_KEY: ${{ secrets.NSGO_UPDATES_KEY != '' }}
         run: |
-          version="$(jq -r .version source/mygo.json)"
-          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
-            echo "::error::The tag $GITHUB_REF_NAME does not match version $version in source/mygo.json"
+          version=$(sed -nE 's/^version: *"?([0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?)"? *$/\1/p' source/nsgo.yaml)
+          if [ "$TAG" != "v$version" ]; then
+            echo "::error::The tag $TAG does not match version $version in source/nsgo.yaml."
             exit 1
           fi
-
-      # The section "## [1.2.0] - 2026-10-20" (or "## 1.2.0") of the version,
-      # which mygo build also puts in the update manifests.
-      - name: Extract the release notes
-        run: |
-          version="${GITHUB_REF_NAME#v}"
-          awk -v v="$version" '
-            /^## / {
-              if (found) exit
-              h = $2; sub(/^\[/, "", h); sub(/\].*$/, "", h); sub(/^v/, "", h)
-              found = (h == v)
-              next
-            }
+          if [ -d changelog.d ]; then
+            left=$(find changelog.d -maxdepth 1 -type f -name '*.md' ! -name README.md -printf '%f ')
+            if [ -n "$left" ]; then
+              echo "::error::Uncollected changelog fragments in changelog.d/: $left"
+              exit 1
+            fi
+          fi
+          awk -v heading="## [$version]" '
+            index($0, heading) == 1 { found = 1; next }
+            found && /^## / { exit }
             found { print }
           ' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
           if ! grep -q '[^[:space:]]' "$RUNNER_TEMP/notes.md"; then
-            echo "::error::CHANGELOG.md has no notes for $version: rename [Unreleased] to [$version] - $(date -u +%F)"
+            echo "::error::CHANGELOG.md has no notes for $version: rewrite CHANGELOG.md from changelog.d/ with ## [$version] - $(date -u +%F)"
             exit 1
           fi
-          cat "$RUNNER_TEMP/notes.md"
-
-      - name: Create the draft release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
-            gh release edit "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --notes-file "$RUNNER_TEMP/notes.md"
-          else
-            gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft --verify-tag \
-              --title "NeoHM ${GITHUB_REF_NAME#v}" --notes-file "$RUNNER_TEMP/notes.md"
+          if [ "$HAS_UPDATES_KEY" != true ]; then
+            echo "::error::Add the NSGO_UPDATES_KEY secret matching updates.key in source/nsgo.yaml."
+            exit 1
           fi
 
   build:
-    needs: draft-release
-    name: build (${{ matrix.name }})
+    needs: check-release
+    name: Build (${{ matrix.name }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
         include:
-          # Xcode 26 compiles the Liquid Glass icon; signing and disk images need macOS.
-          - { name: macOS, os: macos-26, platform: "darwin/universal" }
-          # MyGo needs no cgo, so Linux cross-compiles the Windows apps.
-          - { name: Windows, os: ubuntu-latest, platform: "windows/amd64,windows/arm64" }
-          - { name: Linux, os: ubuntu-latest, platform: "linux/amd64,linux/arm64" }
+          - { name: macOS, os: macos-26, targets: "macos_universal", installers: ".dmg" }
+          - { name: Windows, os: ubuntu-latest, targets: "windows_x64,windows_arm64", installers: "-setup.exe" }
+          - { name: Linux, os: ubuntu-latest, targets: "linux_x64,linux_arm64", installers: ".deb .pkg.tar.gz .AppImage .AppImage.zsync", scripts: true }
+    defaults:
+      run:
+        working-directory: source
     steps:
       - uses: actions/checkout@v7
 
@@ -78,40 +72,151 @@ jobs:
           go-version-file: source/go.mod
           cache-dependency-path: source/go.sum
 
-      - name: Test
+      - name: Check and test
         if: matrix.name == 'macOS'
-        working-directory: source
-        run: go test ./...
-
-      - name: Install NSIS, for the Windows installers
-        if: matrix.name == 'Windows'
-        run: sudo apt-get update && sudo apt-get install -y nsis
-
-      # Without the key, mygo build skips the update manifests, and installed
-      # apps would never see this release.
-      - name: Check the update signing key
-        env:
-          MYGO_UPDATER_PRIVATE_KEY: ${{ secrets.MYGO_UPDATER_PRIVATE_KEY }}
         run: |
-          if [ -z "$MYGO_UPDATER_PRIVATE_KEY" ]; then
-            echo "::error::Add the MYGO_UPDATER_PRIVATE_KEY secret, the contents of mygo-update.key"
+          go tool nsgo check
+          go test ./...
+
+      - name: Install NSIS
+        if: matrix.name == 'Windows'
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends nsis
+
+      - name: Extract release notes
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          awk -v heading="## [$version]" '
+            index($0, heading) == 1 { found = 1; next }
+            found && /^## / { exit }
+            found { print }
+          ' ../CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+
+      - name: Build
+        env:
+          TARGETS: ${{ matrix.targets }}
+          NSGO_UPDATES_KEY: ${{ secrets.NSGO_UPDATES_KEY }}
+        run: go tool nsgo build -open=false -target "$TARGETS" -output "$RUNNER_TEMP/packages" -release-notes "$RUNNER_TEMP/notes.md" .
+
+      - name: Collect packages
+        env:
+          TARGETS: ${{ matrix.targets }}
+          INSTALLERS: ${{ matrix.installers }}
+          NAME: ${{ matrix.name }}
+          SCRIPTS: ${{ matrix.scripts && 'true' || '' }}
+        run: |
+          cd "$RUNNER_TEMP/packages/releases"
+          shopt -s nullglob
+          read -ra suffixes <<<"$INSTALLERS"
+          for target in ${TARGETS//,/ }; do
+            for suffix in "${suffixes[@]}"; do
+              found=(*-"${target/_/-}$suffix")
+              if [ "${#found[@]}" -ne 1 ] || [ ! -f "${found[0]}.sha256" ]; then
+                echo "::error::nsgo build made ${#found[@]} files matching *-${target/_/-}$suffix, not one with its .sha256"
+                exit 1
+              fi
+            done
+          done
+          if [ ! -f nsgo-update.yaml ] || ! grep -q '^signatures:' nsgo-update.yaml; then
+            echo "::error::nsgo build made no signed nsgo-update.yaml"
             exit 1
           fi
+          if [ -n "$SCRIPTS" ] && { [ ! -f install.sh ] || [ ! -f install.ps1 ]; }; then
+            echo "::error::nsgo build made no install.sh or install.ps1"
+            exit 1
+          fi
+          out="$RUNNER_TEMP/out"
+          mkdir -p "$out"
+          for file in *; do
+            [ -f "$file" ] || continue
+            case "$file" in
+              install.sh | install.ps1) [ -n "$SCRIPTS" ] || continue ;;
+              nsgo-update.yaml)
+                cp -- "$file" "$out/nsgo-update-$(tr '[:upper:]' '[:lower:]' <<<"$NAME").yaml"
+                continue
+                ;;
+              nsgo-update.yaml.sha256) continue ;;
+            esac
+            cp -- "$file" "$out/"
+          done
+          ls -lh "$out"
 
-      # Signed ad hoc on macOS and unsigned on Windows, without notarization.
-      - name: Build and upload
-        working-directory: source
-        env:
-          GH_TOKEN: ${{ github.token }}
-          MYGO_UPDATER_PRIVATE_KEY: ${{ secrets.MYGO_UPDATER_PRIVATE_KEY }}
-        run: go tool mygo build -platform "${{ matrix.platform }}" -upload
+      - name: Upload package artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-${{ matrix.name }}
+          path: ${{ runner.temp }}/out/
+          retention-days: 7
+          if-no-files-found: error
 
   publish:
+    name: Publish
     needs: build
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ github.ref_name }}
     steps:
-      - name: Publish the release
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: release-*
+          path: ${{ runner.temp }}/dist/releases
+          merge-multiple: true
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: source/go.mod
+          cache-dependency-path: source/go.sum
+
+      - name: Merge and verify update manifests
+        working-directory: source
         env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh release edit "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft=false --latest
+          NSGO_UPDATES_KEY: ${{ secrets.NSGO_UPDATES_KEY }}
+        run: |
+          dir="$RUNNER_TEMP/dist/releases"
+          shopt -s nullglob
+          parts=("$dir"/nsgo-update-*.yaml)
+          if [ "${#parts[@]}" -ne 3 ]; then
+            echo "::error::Expected 3 update manifests from build jobs, got ${#parts[@]}"
+            exit 1
+          fi
+          go tool nsgo sign updates -o "$dir/nsgo-update.yaml" "${parts[@]}"
+          rm -- "${parts[@]}"
+          (cd "$dir" && sha256sum nsgo-update.yaml > nsgo-update.yaml.sha256)
+          go tool nsgo publish preflight updates -output "$RUNNER_TEMP/dist"
+
+      - name: Verify checksums
+        working-directory: ${{ runner.temp }}/dist/releases
+        run: |
+          for sum in *.sha256; do
+            expected=$(cut -d' ' -f1 "$sum")
+            actual=$(sha256sum "${sum%.sha256}" | cut -d' ' -f1)
+            if [ "$expected" != "$actual" ]; then
+              echo "::error::${sum%.sha256} does not match its .sha256"
+              exit 1
+            fi
+          done
+
+      - name: Extract release notes
+        run: |
+          version="${TAG#v}"
+          awk -v heading="## [$version]" '
+            index($0, heading) == 1 { found = 1; next }
+            found && /^## / { exit }
+            found { print }
+          ' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+
+      - name: Publish GitHub release
+        run: |
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false --latest \
+              --title "NeoHM ${TAG#v}" --notes-file "$RUNNER_TEMP/notes.md"
+            gh release upload "$TAG" "$RUNNER_TEMP"/dist/releases/* --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$TAG" "$RUNNER_TEMP"/dist/releases/* --repo "$GITHUB_REPOSITORY" \
+              --verify-tag --latest --title "NeoHM ${TAG#v}" --notes-file "$RUNNER_TEMP/notes.md"
+          fi

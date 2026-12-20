@@ -1,0 +1,232 @@
+NSLocalNetworkUsageDescription: "NeoHMは、ローカルネットワーク上の Home Assistant に接続します。"
+appName: "NeoHM"
+languageName: "日本語"
+noDevices: "デバイスがありません"
+noDevicesBody: "ここに表示できるデバイスが Home Assistant にありません。"
+room: "室温"
+power: "電源"
+eco: "エコモード"
+mode: "モード"
+fanSpeed: "風量"
+sleep: "おやすみ"
+airflow: "風向"
+back: "戻る"
+on: "オン"
+off: "オフ"
+lower: "温度を下げる"
+raise: "温度を上げる"
+target: "設定温度"
+offline: "オフライン"
+unavailable: "利用不可"
+climateMode: >-
+  {value, select,
+    off {オフ}
+    cool {冷房}
+    heat {暖房}
+    heat_cool {冷暖房}
+    auto {自動}
+    dry {除湿}
+    fan_only {送風}
+    other {}
+  }
+fanMode: >-
+  {value, select,
+    auto {自動}
+    low {弱}
+    medium {中}
+    middle {中}
+    mid {中}
+    high {強}
+    quiet {静音}
+    silent {静音}
+    turbo {パワフル}
+    strong {強力}
+    focus {集中}
+    diffuse {拡散}
+    other {}
+  }
+swingMode: >-
+  {value, select,
+    on {スイング}
+    off {固定}
+    vertical {上下}
+    horizontal {左右}
+    both {上下左右}
+    other {}
+  }
+otherDevices: "その他"
+pinned: "ピン留め"
+pin: "トップにピン留め"
+unpin: "ピン留めを外す"
+quickSwitch: "{name}のオン/オフ"
+deviceDetails: "{name}の詳細"
+decrease: "{name}を下げる"
+increase: "{name}を上げる"
+option: "オプション"
+levelLabel: >-
+  {value, select,
+    brightness {明るさ}
+    speed {風量}
+    position {位置}
+    volume {音量}
+    humidity {目標湿度}
+    other {}
+  }
+chooseColor: "色を選択"
+color: "色"
+colorTemperature: "色温度"
+colorName: >-
+  {value, select,
+    red {赤}
+    orange {オレンジ}
+    yellow {黄}
+    green {緑}
+    blue {青}
+    purple {紫}
+    other {}
+  }
+entityState: >-
+  {value, select,
+    on {オン}
+    off {オフ}
+    open {開}
+    closed {閉}
+    opening {開動作中}
+    closing {閉動作中}
+    locked {施錠}
+    unlocked {解錠}
+    locking {施錠動作中}
+    unlocking {解錠動作中}
+    jammed {動作不良}
+    playing {再生中}
+    paused {一時停止}
+    idle {アイドル}
+    buffering {バッファリング中}
+    standby {スタンバイ}
+    cleaning {掃除中}
+    docked {ドック待機}
+    returning {帰還中}
+    error {エラー}
+    mowing {芝刈り中}
+    recording {録画中}
+    streaming {ストリーミング中}
+    disarmed {警戒解除}
+    armed_home {在宅警戒}
+    armed_away {外出警戒}
+    armed_night {夜間警戒}
+    armed_vacation {休暇警戒}
+    armed_custom_bypass {カスタム警戒}
+    pending {待機中}
+    arming {警戒開始中}
+    disarming {警戒解除中}
+    triggered {発報}
+    unknown {不明}
+    other {}
+  }
+sensorState: >-
+  {value, select,
+    clear {検知なし}
+    detected {検知}
+    dry {乾燥}
+    wet {水濡れ}
+    safe {安全}
+    unsafe {危険}
+    normal {正常}
+    hot {高温}
+    cold {低温}
+    dark {暗い}
+    light {明るい}
+    unplugged {未接続}
+    plugged {接続済み}
+    still {静止}
+    moving {移動中}
+    stopped {停止}
+    running {動作中}
+    other {}
+  }
+waterMode: >-
+  {value, select,
+    eco {エコ}
+    electric {電気}
+    gas {ガス}
+    heat_pump {ヒートポンプ}
+    high_demand {高需要}
+    performance {高性能}
+    off {オフ}
+    other {}
+  }
+deviceAction: >-
+  {value, select,
+    turn_on {オンにする}
+    turn_off {オフにする}
+    open {開ける}
+    close {閉める}
+    stop {停止}
+    lock {施錠}
+    unlock {解錠}
+    open_door {ドアを開ける}
+    play {再生}
+    pause {一時停止}
+    next {次の曲}
+    previous {前の曲}
+    start {開始}
+    return {ドックに戻す}
+    locate {探す}
+    dock {ドックに戻す}
+    disarm {警戒解除}
+    arm_home {在宅警戒}
+    arm_away {外出警戒}
+    arm_night {夜間警戒}
+    arm_vacation {休暇警戒}
+    arm_custom_bypass {カスタム警戒}
+    press {押す}
+    other {}
+  }
+settings: "設定…"
+settingsTitle: "設定"
+closeSettings: "設定を閉じる"
+quit: "NeoHMを終了"
+openPanel: "パネルを開く"
+connection: "Home Assistant"
+address: "アドレス"
+token: "アクセストークン"
+tokenHint: "Home Assistant のプロフィールで長期トークンを作成します。"
+general: "一般"
+language: "言語"
+languageSystem: "システムに従う"
+openAtLogin: "ログイン時に開く"
+openAtLoginHint: "ログインすると NeoHM を起動します。"
+openAtLoginError: "ログイン時に開くかどうかを変更できませんでした。"
+connect: "接続"
+connecting: "接続中…"
+connectedTo: "{count, plural, =0 {接続しましたが、デバイスが見つかりませんでした} other {接続しました（デバイス # 台）}}"
+setupTitle: "Home Assistant に接続"
+setupBody: "Home Assistant のアドレスとアクセストークンを入力すると、デバイスが表示されます。"
+unauthorized: "Home Assistant がアクセストークンを拒否しました。"
+requestError: "Home Assistant に接続できませんでした。"
+saveError: "設定を保存できませんでした。"
+loadError: "設定を読み込めませんでした。"
+trayError: "メニューバーのアイコンを作成できませんでした。"
+trayIconError: "トレイのアイコンを作成できませんでした。"
+checkForUpdates: "アップデートを確認"
+updateChecking: "アップデートを確認中…"
+updateCurrent: "NeoHM は最新です"
+updateVersion: "バージョン {version}"
+updateYours: "現在のバージョン {version}"
+updateDisabled: "このコピーは自動でアップデートできません"
+updateDisabledBody: "NeoHM を“アプリケーション”フォルダに移動するとアップデートできます。"
+updateDisabledBodyWindows: "インストーラで NeoHM をインストールするとアップデートできます。"
+updateDisabledBodyLinux: "install.sh で NeoHM をインストールするとアップデートできます。"
+updateCheckError: "アップデートを確認できませんでした"
+updateInstallError: "アップデートをインストールできませんでした"
+updateRetry: "再試行"
+updateAvailable: "NeoHM {version} が利用可能です"
+updateInstall: "インストールして再起動"
+updateInstalling: "NeoHM {version} をダウンロード中…"
+updateRelaunch: "インストールが終わると NeoHM が再起動します。"
+updates: "アップデート"
+autoCheckUpdates: "自動で確認"
+autoCheckUpdatesHint: "スイッチをオンにすると、NeoHM は 1 日に 1 回確認し、新しいバージョンが出たらお知らせします。"
+updateNotificationBody: "設定を開いてインストールできます。"
+settingsUpdate: "設定、アップデートがあります"
+updateDownload: "アップデートをダウンロード"
