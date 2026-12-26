@@ -46,8 +46,14 @@ func (a *application) panelRoot(cx *core.Scope) core.Node {
 	return a.panelView(cx, true)
 }
 
+// sceneFrameRate caps the looping device scenes, which recomposite the panel on
+// every frame, on displays faster than 60 Hz. Native scrolling and transitions
+// keep the display's own rate.
+const sceneFrameRate = 60
+
 func (a *application) panelView(cx *core.Scope, isPanel bool) core.Node {
 	cx.SetTheme(neohmTheme())
+	cx.SetPreferredFrameRate(core.FrameRateRange{Preferred: sceneFrameRate})
 	a.initScope(cx)
 
 	cx.OnKeyWith("mod+q", core.KeyOptions{When: core.KeyAlways, OverModals: true}, func() {

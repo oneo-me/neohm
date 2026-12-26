@@ -220,6 +220,63 @@ func TestPanelControls(t *testing.T) {
 	}
 }
 
+// sceneFrames counts the frames that redraw canvas id during one second of a
+// 120 Hz display.
+func sceneFrames(app *nsgotest.App, id string) int {
+	n := 0
+	last := app.Find("id:" + id).Drawing
+	for range 120 {
+		app.Advance(time.Second / 120)
+		if d := app.Find("id:" + id).Drawing; d != last {
+			n, last = n+1, d
+		}
+	}
+	return n
+}
+
+func TestSceneFrameRate(t *testing.T) {
+	a := demoApp(t)
+	a.detail = true
+	app := startPanel(t, a, panelHeight, nsgotest.DisplayRate(120))
+	if n := sceneFrames(app, "climate-unit-scene"); n < 55 || n > 61 {
+		t.Errorf("running air conditioner drew %d frames in a second, want about 60", n)
+	}
+	post(app, func() { a.openDevice("media_player.tv") })
+	if n := sceneFrames(app, "device-scene"); n < 55 || n > 61 {
+		t.Errorf("playing TV drew %d frames in a second, want about 60", n)
+	}
+	post(app, func() { a.openDevice("lock.front_door") })
+	if n := sceneFrames(app, "device-scene"); n != 0 {
+		t.Errorf("lock drew %d frames in a second, want 0", n)
+	}
+}
+
+// TestHiddenPanelStopsScenes hides the tray panel over a running air
+// conditioner, whose scene must go with it.
+func TestHiddenPanelStopsScenes(t *testing.T) {
+	a := demoApp(t)
+	climate := a.climate
+	a.config = config{ManualUpdates: true} // not connected, so nothing is polled
+	app := nsgotest.StartApp(t, func(cx *core.Scope) { a.start(cx) }, nsgotest.Environment(core.Environment{
+		OS:     core.OSMacOS,
+		Idiom:  core.IdiomDesktop,
+		Locale: "en",
+	}))
+	post(app, func() {
+		a.climate, a.hasClimate, a.detail, a.settingsOpen = climate, true, true, false
+		a.showPanel()
+		a.redraw()
+	})
+	panel := app.Surface("index:0")
+	if !a.panelOpen.Load() || !panel.Exists("id:climate-unit-scene") {
+		t.Fatalf("open=%v texts=%v", a.panelOpen.Load(), panel.Texts())
+	}
+	post(app, a.hidePanel)
+	if a.panelOpen.Load() || panel.Exists("id:climate-unit-scene") {
+		t.Fatalf("hidden panel kept its scene: open=%v texts=%v", a.panelOpen.Load(), panel.Texts())
+	}
+}
+
 func TestHome(t *testing.T) {
 	en := locales.In("en")
 	a := demoApp(t)
