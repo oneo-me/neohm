@@ -22,7 +22,7 @@ updates:
   automatic: false
 
 release:
-  github: oneo-me/neohm
+  github: oneo-dev/neohm
   tag_prefix: v
 
 i18n:

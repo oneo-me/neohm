@@ -115,7 +115,7 @@ export const zhHans = {
     steps: [
       {
         title: "下载 NeoHM",
-        body: "在 GitHub 获取最新版本。macOS 上把 NeoHM 拖进「应用程序」文件夹；它没有经过 Apple 公证，首次启动前请在终端运行 xattr -dr com.apple.quarantine /Applications/NeoHM.app。Windows 上运行安装程序。Linux 上运行 curl -fsSL https://github.com/oneo-me/neohm/releases/latest/download/install.sh | sh。",
+        body: "在 GitHub 获取最新版本。macOS 上把 NeoHM 拖进「应用程序」文件夹；它没有经过 Apple 公证，首次启动前请在终端运行 xattr -dr com.apple.quarantine /Applications/NeoHM.app。Windows 上运行安装程序。Linux 上运行 curl -fsSL https://github.com/oneo-dev/neohm/releases/latest/download/install.sh | sh。",
       },
       {
         title: "创建访问令牌",
@@ -156,7 +156,7 @@ export const zhHans = {
       {
         question: "支持哪些平台？",
         answer:
-          "macOS 13 或更高版本、Windows 和 Linux，并提供全架构版本：macOS 的 Apple 芯片与 Intel，Windows 和 Linux 的 x64 与 ARM64。Linux 上的托盘图标需要 libayatana-appindicator3。",
+          "macOS 13 或更高版本、Windows 和 Linux，并提供全架构版本：macOS 的 Apple 芯片与 Intel，Windows 和 Linux 的 x64 与 ARM64。GNOME 上的托盘图标需要 AppIndicator 扩展，没有时 NeoHM 会以窗口打开。",
       },
       {
         question: "需要怎样的 Home Assistant 环境？",
@@ -204,7 +204,7 @@ export const zhHans = {
       changelog: "更新日志",
     },
     project: "项目",
-    builtWith: "使用 Go、MyGo 与 Onevra 构建。",
+    builtWith: "使用 Go 与 NSGo 构建。",
     madeBy: "为 macOS、Windows 与 Linux 而做。",
   },
   alts: {

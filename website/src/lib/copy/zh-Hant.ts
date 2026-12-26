@@ -115,7 +115,7 @@ export const zhHant = {
     steps: [
       {
         title: "下載 NeoHM",
-        body: "在 GitHub 取得最新版本。macOS 上把 NeoHM 拖進「應用程式」資料夾；它沒有經過 Apple 公證，首次啟動前請在終端機執行 xattr -dr com.apple.quarantine /Applications/NeoHM.app。Windows 上執行安裝程式。Linux 上執行 curl -fsSL https://github.com/oneo-me/neohm/releases/latest/download/install.sh | sh。",
+        body: "在 GitHub 取得最新版本。macOS 上把 NeoHM 拖進「應用程式」資料夾；它沒有經過 Apple 公證，首次啟動前請在終端機執行 xattr -dr com.apple.quarantine /Applications/NeoHM.app。Windows 上執行安裝程式。Linux 上執行 curl -fsSL https://github.com/oneo-dev/neohm/releases/latest/download/install.sh | sh。",
       },
       {
         title: "建立存取權杖",
@@ -156,7 +156,7 @@ export const zhHant = {
       {
         question: "支援哪些平台？",
         answer:
-          "macOS 13 或以上、Windows 和 Linux，並提供全架構版本：macOS 的 Apple 晶片與 Intel，Windows 和 Linux 的 x64 與 ARM64。Linux 上的系統匣圖示需要 libayatana-appindicator3。",
+          "macOS 13 或以上、Windows 和 Linux，並提供全架構版本：macOS 的 Apple 晶片與 Intel，Windows 和 Linux 的 x64 與 ARM64。GNOME 上的系統匣圖示需要 AppIndicator 擴充功能，沒有時 NeoHM 會以視窗開啟。",
       },
       {
         question: "需要怎樣的 Home Assistant 環境？",
@@ -204,7 +204,7 @@ export const zhHant = {
       changelog: "更新日誌",
     },
     project: "專案",
-    builtWith: "使用 Go、MyGo 與 Onevra 打造。",
+    builtWith: "使用 Go 與 NSGo 打造。",
     madeBy: "為 macOS、Windows 與 Linux 而做。",
   },
   alts: {

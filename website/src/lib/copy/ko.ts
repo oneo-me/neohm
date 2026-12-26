@@ -115,7 +115,7 @@ export const ko = {
     steps: [
       {
         title: "NeoHM 다운로드",
-        body: "GitHub에서 최신 릴리스를 받으세요. macOS에서는 NeoHM을 응용 프로그램 폴더로 드래그하세요. Apple 공증을 받지 않았으므로 처음 실행하기 전에 터미널에서 xattr -dr com.apple.quarantine /Applications/NeoHM.app을(를) 실행하세요. Windows에서는 설치 프로그램을 실행하세요. Linux에서는 curl -fsSL https://github.com/oneo-me/neohm/releases/latest/download/install.sh | sh을(를) 실행하세요.",
+        body: "GitHub에서 최신 릴리스를 받으세요. macOS에서는 NeoHM을 응용 프로그램 폴더로 드래그하세요. Apple 공증을 받지 않았으므로 처음 실행하기 전에 터미널에서 xattr -dr com.apple.quarantine /Applications/NeoHM.app을(를) 실행하세요. Windows에서는 설치 프로그램을 실행하세요. Linux에서는 curl -fsSL https://github.com/oneo-dev/neohm/releases/latest/download/install.sh | sh을(를) 실행하세요.",
       },
       {
         title: "액세스 토큰 만들기",
@@ -162,7 +162,7 @@ export const ko = {
       {
         question: "어떤 플랫폼을 지원하나요?",
         answer:
-          "macOS 13 이상, Windows, Linux를 지원하며 모든 아키텍처용 빌드를 제공합니다. macOS는 Apple silicon과 Intel, Windows와 Linux는 x64와 ARM64입니다. Linux의 트레이 아이콘에는 libayatana-appindicator3이 필요합니다.",
+          "macOS 13 이상, Windows, Linux를 지원하며 모든 아키텍처용 빌드를 제공합니다. macOS는 Apple silicon과 Intel, Windows와 Linux는 x64와 ARM64입니다. GNOME의 트레이 아이콘에는 AppIndicator 확장 프로그램이 필요하며, 없으면 NeoHM이 창으로 열립니다.",
       },
       {
         question: "어떤 Home Assistant 환경이 필요한가요?",
@@ -212,7 +212,7 @@ export const ko = {
       changelog: "변경 로그",
     },
     project: "프로젝트",
-    builtWith: "Go, MyGo, Onevra로 만들었습니다.",
+    builtWith: "Go와 NSGo로 만들었습니다.",
     madeBy: "macOS, Windows, Linux를 위해.",
   },
   alts: {

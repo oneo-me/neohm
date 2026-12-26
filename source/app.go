@@ -12,8 +12,8 @@ import (
 
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/desktop"
-	"github.com/oneo-me/neohm/source/internal/ha"
-	"github.com/oneo-me/neohm/source/locales"
+	"github.com/oneo-dev/neohm/source/internal/ha"
+	"github.com/oneo-dev/neohm/source/locales"
 )
 
 // How often Home Assistant is read while the panel shows. Nothing is read

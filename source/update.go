@@ -10,7 +10,7 @@ import (
 	"github.com/nsgo-dev/nsgo/icons/lucide"
 	"github.com/nsgo-dev/nsgo/ui"
 	"github.com/nsgo-dev/nsgo/updater"
-	"github.com/oneo-me/neohm/source/locales"
+	"github.com/oneo-dev/neohm/source/locales"
 )
 
 type updatePhase int

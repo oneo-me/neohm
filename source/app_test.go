@@ -22,8 +22,8 @@ import (
 	"github.com/nsgo-dev/nsgo/nsgotest"
 	"github.com/nsgo-dev/nsgo/ui"
 	"github.com/nsgo-dev/nsgo/updater"
-	"github.com/oneo-me/neohm/source/internal/ha"
-	"github.com/oneo-me/neohm/source/locales"
+	"github.com/oneo-dev/neohm/source/internal/ha"
+	"github.com/oneo-dev/neohm/source/locales"
 	"go.yaml.in/yaml/v3"
 )
 
@@ -1065,7 +1065,7 @@ func TestUpdates(t *testing.T) {
 		Managed: updater.ManagedPage,
 		Release: updater.Release{
 			Version: "9.1.0",
-			Page:    "https://github.com/oneo-me/neohm/releases/tag/v9.1.0",
+			Page:    "https://github.com/oneo-dev/neohm/releases/tag/v9.1.0",
 		},
 	}
 	a.updates = fakeUpdates(pageUpdate, nil, nil, &installed, &notified)

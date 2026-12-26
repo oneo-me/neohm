@@ -1,4 +1,4 @@
-module github.com/oneo-me/neohm/source
+module github.com/oneo-dev/neohm/source
 
 go 1.27.5
 

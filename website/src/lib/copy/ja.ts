@@ -115,7 +115,7 @@ export const ja = {
     steps: [
       {
         title: "NeoHM をダウンロード",
-        body: "GitHub から最新リリースを入手します。macOS では NeoHM を「アプリケーション」フォルダにドラッグします。Apple の公証を受けていないため、初回起動の前にターミナルで xattr -dr com.apple.quarantine /Applications/NeoHM.app を実行してください。Windows ではインストーラを実行します。Linux では curl -fsSL https://github.com/oneo-me/neohm/releases/latest/download/install.sh | sh を実行します。",
+        body: "GitHub から最新リリースを入手します。macOS では NeoHM を「アプリケーション」フォルダにドラッグします。Apple の公証を受けていないため、初回起動の前にターミナルで xattr -dr com.apple.quarantine /Applications/NeoHM.app を実行してください。Windows ではインストーラを実行します。Linux では curl -fsSL https://github.com/oneo-dev/neohm/releases/latest/download/install.sh | sh を実行します。",
       },
       {
         title: "アクセストークンを作成",
@@ -162,7 +162,7 @@ export const ja = {
       {
         question: "対応するプラットフォームは？",
         answer:
-          "macOS 13 以降、Windows、Linux に対応し、すべてのアーキテクチャ向けのビルドがあります。macOS は Apple silicon と Intel、Windows と Linux は x64 と ARM64 です。Linux のトレイアイコンには libayatana-appindicator3 が必要です。",
+          "macOS 13 以降、Windows、Linux に対応し、すべてのアーキテクチャ向けのビルドがあります。macOS は Apple silicon と Intel、Windows と Linux は x64 と ARM64 です。GNOME のトレイアイコンには AppIndicator 拡張機能が必要です。ない場合、NeoHM はウインドウで開きます。",
       },
       {
         question: "どのような Home Assistant 環境が必要ですか？",
@@ -211,7 +211,7 @@ export const ja = {
       changelog: "変更履歴",
     },
     project: "プロジェクト",
-    builtWith: "Go、MyGo、Onevra で構築。",
+    builtWith: "Go と NSGo で構築。",
     madeBy: "macOS、Windows、Linux のために。",
   },
   alts: {

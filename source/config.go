@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"slices"
 
-	"github.com/oneo-me/neohm/source/locales"
+	"github.com/oneo-dev/neohm/source/locales"
 	"go.yaml.in/yaml/v3"
 )
 

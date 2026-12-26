@@ -1,12 +1,19 @@
 <p align="center">
-  <img src="source/icons/AppIcon.png" alt="NeoHM" width="128">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset=".github/banner/en-dark.webp">
+    <img src=".github/banner/en-light.webp" alt="NeoHM: control Home Assistant from your menu bar or tray" width="100%">
+  </picture>
 </p>
-
-<h1 align="center">NeoHM</h1>
 
 <p align="center">
   <strong>English</strong> |
   <a href="docs/readme/README.zh-CN.md">简体中文</a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/oneo-dev/neohm/releases/latest"><img alt="Release" src="https://img.shields.io/github/v/release/oneo-dev/neohm"></a>
+  <a href="https://oneo-dev.github.io/neohm/"><img alt="Website" src="https://img.shields.io/badge/Website-NeoHM-0969da"></a>
+  <a href="LICENSE"><img alt="License" src="https://img.shields.io/badge/license-MIT-blue"></a>
 </p>
 
 <p align="center">
@@ -17,60 +24,72 @@
 </p>
 
 <p align="center">
-  NeoHM is a menu bar app for macOS, and a tray app for Windows and Linux, that controls the devices of a Home Assistant instance, with full controls for air conditioners. It is built in Go with <a href="https://nsgo.dev">NSGo</a>.
+  NeoHM controls your Home Assistant devices from the macOS menu bar or the Windows and Linux tray, with full controls for air conditioners. It is built in Go with <a href="https://nsgo.dev">NSGo</a>.
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/home.jpg" alt="NeoHM showing devices by room">
+  <img src="website/src/assets/screens/en/home.webp" alt="Devices grouped by room" width="360">
+  <img src="website/src/assets/screens/en/panel.webp" alt="Air conditioner controls" width="360">
 </p>
 
 ## Features
 
-- Show devices as tiles by room, lit while they are on, and pin favorites above the rooms.
-- Switch lights, plugs, fans and covers from their tiles, then dim, color, move, lock or start them from their pages.
-- Control an air conditioner's power, temperature, mode, fan speed, airflow, Eco Mode and Sleep as it supports them.
-- Drag rooms and tiles into place, fold rooms away, and keep the arrangement.
-- Use the interface in English, Simplified Chinese, Traditional Chinese, Japanese or Korean.
+- See every device as a tile in its room, lit while it is on.
+- Switch a device from its tile, or open its page to dim, color, move, lock or start it.
+- Set an air conditioner's temperature, mode, fan speed, airflow, Eco Mode and Sleep, as far as it supports them.
+- Pin favorites to the top, drag rooms and tiles into order, and fold rooms away.
+- Use it in English, Simplified Chinese, Traditional Chinese, Japanese or Korean.
 
 ## Install
 
-NeoHM needs a Home Assistant instance the computer can reach. Download the latest version from [Releases](https://github.com/oneo-me/neohm/releases/latest):
+Download NeoHM from [Releases](https://github.com/oneo-dev/neohm/releases/latest). Your computer must be able to reach your Home Assistant instance.
 
-- **macOS 13 or later**: open the `.dmg` and drag NeoHM to Applications. NeoHM is not notarized by Apple, so macOS blocks its first launch. Allow it once in Terminal:
+### macOS
 
-  ```sh
-  xattr -dr com.apple.quarantine /Applications/NeoHM.app
-  ```
+NeoHM needs macOS 13 or later. Open the `.dmg` and drag NeoHM to Applications. It is not notarized by Apple, so allow its first launch in Terminal:
 
-- **Windows**: run the `-windows-x64-setup.exe` installer, or `-windows-arm64-setup.exe` on ARM. NeoHM is not signed, so SmartScreen warns before its first launch: click **More info**, then **Run anyway**.
-- **Linux**: install it for your user with the command below. `.deb`, `.pkg.tar.gz` and `.AppImage` packages are also on Releases; system packages do not update themselves.
+```sh
+xattr -dr com.apple.quarantine /Applications/NeoHM.app
+```
 
-  ```sh
-  curl -fsSL https://github.com/oneo-me/neohm/releases/latest/download/install.sh | sh
-  ```
+### Windows
 
-Later versions install from Settings: NeoHM checks once a day and notifies you of a new one, or click **Check for Updates** under Updates, then **Install and Relaunch**. NeoHM updates itself only where it can write: Applications on macOS, or where the installer or `install.sh` put it.
+Run the setup `.exe` for your processor, x64 or ARM64. The installer is not signed, so when SmartScreen warns, click **More info**, then **Run anyway**.
+
+### Linux
+
+Install NeoHM for your user:
+
+```sh
+curl -fsSL https://github.com/oneo-dev/neohm/releases/latest/download/install.sh | sh
+```
+
+Releases also has packages to install yourself. Those installed system-wide, such as `.deb`, do not update themselves. On GNOME, the tray icon needs the AppIndicator extension; without it, NeoHM opens in a window.
+
+### Updates
+
+NeoHM checks for a new version once a day and notifies you. Install it from **Updates** in Settings.
 
 ## Getting started
 
 1. In Home Assistant, open your profile and create a **long-lived access token**.
-2. Start NeoHM. The panel opens on Settings until Home Assistant is set up; later, open Settings from the panel's gear button or with ⌘, (Ctrl+, on Windows and Linux).
-3. Enter the address, for example `http://homeassistant.local:8123`, and the token, then click **Connect**.
-4. Close Settings to see your devices. Click a tile to switch its device, or its arrow to open the device's page.
+2. Start NeoHM. It opens on Settings the first time, and later from its icon in the menu bar or tray.
+3. Enter the token and your Home Assistant address, such as `http://homeassistant.local:8123`, then click **Connect**.
+4. Close Settings. Click a tile to switch its device, or the tile's arrow to open its page.
 
 ## Contributing
 
-NeoHM has been tried on only a few kinds of devices, so testing yours is the most useful help. Install it, open each of your devices, and [open an issue](https://github.com/oneo-me/neohm/issues) for any that shows or behaves wrongly, or for kinds that are missing. Include:
+NeoHM has been tried with only a few kinds of devices, so testing yours helps most. [Open an issue](https://github.com/oneo-dev/neohm/issues) for a device that is missing, looks wrong or misbehaves, and include:
 
-1. The kind of device, its brand and model, and the Home Assistant integration it uses.
-2. Its entity's state and attributes, copied from **Developer tools → States** in Home Assistant.
-3. What you did, what you expected and what NeoHM showed, with a screenshot.
+- its kind, brand and model, and the Home Assistant integration it uses;
+- its state and attributes, copied from **Developer tools → States** in Home Assistant;
+- what you did, what you expected and what NeoHM showed, with a screenshot.
 
-Issues confirming that a kind of device works are welcome too. To change the code yourself, start with [Development](#development).
+Reports that a device works are welcome too.
 
 ## Development
 
-The Go module and the NSGo packaging configuration (`source/nsgo.yaml`) live in `source/`. Building needs Go 1.27 or later. Run Go and NSGo commands from that directory:
+Building needs Go 1.27 or later. Run Go and NSGo commands from `source/`:
 
 ```sh
 cd source
@@ -82,19 +101,11 @@ go tool nsgo i18n                 # regenerate locales/catalog_gen.go from local
 go tool nsgo build                # this system's app and installer in ../dist
 ```
 
-### Releasing
-
-Pushing a tag `v<version>` builds the apps for macOS, Windows and Linux on GitHub Actions and publishes them, with their updates, as a release whose notes come from [CHANGELOG.md](CHANGELOG.md):
-
-1. Set `version` in `source/nsgo.yaml`.
-2. Rewrite [CHANGELOG.md](CHANGELOG.md) from `changelog.d/` under `## [<version>] - <date>` and delete the consumed fragments.
-3. Commit, then run `git tag v<version>` and `git push origin v<version>`.
-
-The workflow signs updates with the `NSGO_UPDATES_KEY` secret, the key whose public half is `updates.key` in `source/nsgo.yaml`. Installed apps accept only updates signed with it, so keep a copy outside the repository.
+Read [ARCHITECTURE.md](ARCHITECTURE.md) before changing code and [AGENTS.md](AGENTS.md) for the working rules.
 
 ### Website
 
-The landing page is a React and Vite app in `website/`, built with [Bun](https://bun.sh). Run its commands from that directory:
+The landing page needs [Bun](https://bun.sh). Pushing changes under `website/` to `main` deploys it to GitHub Pages.
 
 ```sh
 cd website
@@ -103,9 +114,15 @@ bun run dev       # local preview
 bun run build     # static site in dist
 ```
 
-Pushes to `main` that change `website/` deploy it to GitHub Pages with Actions. Set Settings → Pages → Source to **GitHub Actions** once.
+### Releasing
 
-See [ARCHITECTURE.md](ARCHITECTURE.md) for the layout and [AGENTS.md](AGENTS.md) for the working rules.
+Pushing a version tag builds and publishes the release on GitHub Actions, with notes from [CHANGELOG.md](CHANGELOG.md):
+
+1. Set `version` in `source/nsgo.yaml`.
+2. Rewrite [CHANGELOG.md](CHANGELOG.md) from `changelog.d/` under `## [<version>] - <date>` and delete the consumed fragments.
+3. Commit, then run `git tag v<version>` and `git push origin v<version>`.
+
+The `NSGO_UPDATES_KEY` secret signs updates, and installed apps accept no other key. Keep a copy of it outside the repository.
 
 ## License
 
