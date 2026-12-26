@@ -4,7 +4,7 @@ import (
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/icons/lucide"
 	"github.com/nsgo-dev/nsgo/ui"
-	"github.com/oneo-me/neohm/source/locales"
+	"github.com/oneo-dev/neohm/source/locales"
 )
 
 const (

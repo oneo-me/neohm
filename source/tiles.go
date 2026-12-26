@@ -6,8 +6,8 @@ import (
 
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/icons/lucide"
-	"github.com/oneo-me/neohm/source/internal/ha"
-	"github.com/oneo-me/neohm/source/locales"
+	"github.com/oneo-dev/neohm/source/internal/ha"
+	"github.com/oneo-dev/neohm/source/locales"
 )
 
 // tileView is how a tile, and the page it opens, show its device.

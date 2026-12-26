@@ -1,9 +1,9 @@
 ### Added
 
-- Publish AppImage and Arch packages alongside `.deb` and `install.sh` on Linux.
-- Open a regular window automatically on Linux when a system tray is unavailable.
+- Publish AppImage and Arch packages for Linux. (#2 by @oneo-me)
+- Open a regular window on Linux when the system tray is unavailable. (#2 by @oneo-me)
 
 ### Changed
 
-- Pause device page animations when the system Reduce Motion setting is enabled.
-- Save settings in `~/.neohm/config.yaml` instead of `config.json`.
+- Breaking: Require connecting to Home Assistant again, as earlier settings are not imported. (#2 by @oneo-me)
+- Pause device page animations when the system's Reduce Motion setting is on. (#2 by @oneo-me)

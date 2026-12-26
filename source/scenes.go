@@ -5,7 +5,7 @@ import (
 	"time"
 
 	"github.com/nsgo-dev/nsgo/core"
-	"github.com/oneo-me/neohm/source/internal/ha"
+	"github.com/oneo-dev/neohm/source/internal/ha"
 )
 
 // sceneHeight is the minimum height of the vector scene at the top of a device page.

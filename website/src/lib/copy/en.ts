@@ -115,7 +115,7 @@ export const en = {
     steps: [
       {
         title: "Download NeoHM",
-        body: "Get the latest release from GitHub. On macOS, drag NeoHM into Applications; it is not notarized by Apple, so allow its first launch in Terminal with xattr -dr com.apple.quarantine /Applications/NeoHM.app. On Windows, run the installer. On Linux, run curl -fsSL https://github.com/oneo-me/neohm/releases/latest/download/install.sh | sh.",
+        body: "Get the latest release from GitHub. On macOS, drag NeoHM into Applications; it is not notarized by Apple, so allow its first launch in Terminal with xattr -dr com.apple.quarantine /Applications/NeoHM.app. On Windows, run the installer. On Linux, run curl -fsSL https://github.com/oneo-dev/neohm/releases/latest/download/install.sh | sh.",
       },
       {
         title: "Create an access token",
@@ -162,7 +162,7 @@ export const en = {
       {
         question: "Which platforms does it support?",
         answer:
-          "macOS 13 or later, Windows and Linux, with builds for every architecture: Apple silicon and Intel on macOS, x64 and ARM64 on Windows and Linux. On Linux, the tray icon needs libayatana-appindicator3.",
+          "macOS 13 or later, Windows and Linux, with builds for every architecture: Apple silicon and Intel on macOS, x64 and ARM64 on Windows and Linux. On GNOME, the tray icon needs the AppIndicator extension; without it, NeoHM opens in a window.",
       },
       {
         question: "Which Home Assistant setup does it need?",
@@ -212,7 +212,7 @@ export const en = {
       changelog: "Changelog",
     },
     project: "Project",
-    builtWith: "Built with Go, MyGo and Onevra.",
+    builtWith: "Built with Go and NSGo.",
     madeBy: "For macOS, Windows and Linux.",
   },
   alts: {
